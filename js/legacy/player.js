@@ -49,11 +49,13 @@
 	                showInternalNotice('Track was missing and was skipped safely.', 'warn');
 	                return;
 	            }
-	            const playbackIntent = track.source === 'online-music'
+	            const isOnline = isOnlineMusicTrackRecord(track);
+	            saveLocalPlaybackPosition();
+	            const playbackIntent = isOnline
 	                ? null
 	                : beginPlaybackIntent(track.id, 'local');
 	            try {
-	            if (track.source !== 'online-music') {
+	            if (!isOnline) {
 	                handoffToLocalPlayback({ resetOnlineTime: true });
     }
     if (evt) autoPlay = !!getAppSettings().playback.autoplayOnTrackClick;
@@ -161,11 +163,12 @@
     state.lastCountedTrackId = null;
     state.currentTrackId = id;
     state.currentTrack = track;
-    pendingResumeTime = null;
-    if (track.source !== 'online-music' && shouldUseLocalResume(track.duration || 0)) {
+    const requestedTime = Number(opts.startTime);
+    pendingResumeTime = Number.isFinite(requestedTime) && requestedTime >= 0 ? requestedTime : null;
+    if (pendingResumeTime === null && !isOnline && shouldUseLocalResume(track.duration || 0)) {
         const stored = getStoredTrackResume(track);
         if (stored > 1) pendingResumeTime = stored;
-    } else if (track.source !== 'online-music' && track.type === 'video') {
+    } else if (pendingResumeTime === null && !isOnline && track.type === 'video') {
         const resume = readStorageValue(`nexplay_video_pos_${track.id}`, '');
         if (resume) {
             const val = parseFloat(resume);
@@ -194,21 +197,14 @@
     }
     // Reset progress time for statistics tracking
     state.lastProgressTime = 0;
-    // Update recently played history
-    if (!Array.isArray(state.playHistory)) state.playHistory = [];
-    if (!isPrivateSessionTrackRecord(track)) {
-        const histIndex = state.playHistory.indexOf(id);
-        if (histIndex !== -1) state.playHistory.splice(histIndex, 1);
-        state.playHistory.unshift(id);
-        enforceHistoryRetentionLimit();
-    }
     refreshLiveViews();
 
-	            if (track.source === 'online-music') {
+	            if (isOnline) {
         const onlinePlaybackContext = isPrivateSessionTrackRecord(track) ? 'private-session' : 'library';
 	                playOnlineMusicTrack(id, {
 	                    autoplay: autoPlay,
-	                    startTime: 0,
+	                    startTime: opts.startTime,
+	                    exactStartTime: pendingResumeTime !== null,
             playbackContext: onlinePlaybackContext,
             queueContextView: onlinePlaybackContext,
             queueContextKey: isPrivateSessionTrackRecord(track) ? getPrivateSessionQueueContextKey(getPrivateSessionState().currentCollectionKey || 'temporary') : '',
@@ -256,6 +252,9 @@
 	                return;
 	            }
     invalidatePendingMediaPlayRequests();
+    if (newType !== 'video' && document.pictureInPictureElement === els.audio) {
+        document.exitPictureInPicture?.().catch(() => {});
+    }
     els.audio.src = nextUrl;
     armSourceLoadTimeout(id);
     state.playbackSpeed = getPreferredPlaybackSpeedForTrack(track);
@@ -310,7 +309,7 @@
     updateRepeatIcon();
     updateProgress();
 	            if (autoPlay) {
-	                handoffToLocalPlayback({ resetOnlineTime: false });
+	                window.pauseOnlineVideo?.();
 	                ensureEqualizerGraph({ resume: true, notify: false, smooth: false });
 	                safePlayMedia(els.audio, {
 	                    waitForReady: true,
@@ -341,7 +340,7 @@
 	                autoPlay: !!autoPlay
 	            });
 	            } finally {
-	                if (track.source !== 'online-music' && sourceLoadRequestId === latestSourceLoadRequestId) {
+	                if (!isOnline && sourceLoadRequestId === latestSourceLoadRequestId) {
 	                    isSwitchingTrack = false;
 	                    activeTrackSwitchId = '';
 	                    trackSwitchStartedAt = 0;
@@ -390,6 +389,31 @@ function ensureActiveTrackHighlight(prevIdOverride = null, nextIdOverride = null
     lastActiveTrackId = nextId;
 }
 
+function recordPlaybackHistory(track) {
+    if (!track || isPrivateSessionTrackRecord(track) || shouldSuppressMusicGameMetrics()) return;
+    if (!Array.isArray(state.playHistory)) state.playHistory = [];
+    const historyIndex = state.playHistory.indexOf(track.id);
+    if (historyIndex !== -1) state.playHistory.splice(historyIndex, 1);
+    state.playHistory.unshift(track.id);
+    enforceHistoryRetentionLimit();
+    refreshLiveViews();
+}
+
+function pauseNexPlayForOnlineVideo() {
+    if (state.currentPlaybackSource === 'online-music') {
+        pauseOnlineMusicTransport();
+        return;
+    }
+    saveLocalPlaybackPosition();
+    beginPlaybackIntent(state.currentTrackId, 'local');
+    stopLocalMediaTransport();
+    state.isPlaying = false;
+    updatePlayIcons();
+    refreshPlayingIndicators();
+}
+
+window.pauseNexPlayForOnlineVideo = pauseNexPlayForOnlineVideo;
+
 	        function togglePlay() { 
 	            logAction('play-toggle-start', 'Play/pause toggle requested', {
 	                source: sanitizeText(state.currentPlaybackSource || ''),
@@ -399,7 +423,7 @@ function ensureActiveTrackHighlight(prevIdOverride = null, nextIdOverride = null
 	                logAction('play-toggle-skipped', 'Play/pause ignored while source is loading');
 	                return;
 	            }
-	            if (isOnlineMusicPlaybackActive()) {
+	            if (state.currentPlaybackSource === 'online-music' || isOnlineMusicTrackRecord(getCurrentTrack())) {
 	                safeCall(() => toggleOnlineMusicPlayback());
 	                logAction('play-toggle-dispatch', 'Play/pause routed to online playback');
 	                return;
@@ -410,14 +434,23 @@ function ensureActiveTrackHighlight(prevIdOverride = null, nextIdOverride = null
 	                return;
 	            }
 	            if (media.paused) {
-	                if (!hasPlayableSource(media)) {
+	                const track = getCurrentTrack();
+	                if (!localMediaMatchesTrack(track, { requireLoaded: false })) {
 	                    logError('play-toggle-no-source', 'Play request ignored because no playable source is loaded');
 	                    showToast('No playable source is loaded.', 'info');
 	                    return;
 	                }
-	                handoffToLocalPlayback({ resetOnlineTime: false });
+	                window.pauseOnlineVideo?.();
+	                const playbackIntent = beginPlaybackIntent(track.id, 'local');
 	                ensureEqualizerGraph({ resume: true, notify: false, smooth: false });
-	                safePlayMedia(media, { waitForReady: true, timeoutMs: 8000 }).then((ok) => {
+	                safePlayMedia(media, {
+	                    waitForReady: true,
+	                    timeoutMs: 8000,
+	                    playbackIntent,
+	                    expectedTrackId: track.id,
+	                    expectedPlaybackSource: 'local',
+	                    expectedMediaSource: track.url
+	                }).then((ok) => {
 	                    if (ok) {
 	                        logAction('play-success', 'Playback started successfully', {
 	                            trackId: sanitizeText(state.currentTrackId || '')
@@ -425,6 +458,7 @@ function ensureActiveTrackHighlight(prevIdOverride = null, nextIdOverride = null
 	                        scheduleDebugOverlayRefresh();
 	                        return;
 	                    }
+	                    if (!isPlaybackIntentActive(playbackIntent)) return;
 	                    state.isPlaying = false;
 	                    updatePlayIcons();
 	                    logError('play-failed', 'Playback start failed and state was reset safely', {
@@ -443,6 +477,9 @@ function ensureActiveTrackHighlight(prevIdOverride = null, nextIdOverride = null
 
 	        function updatePlayIcons() {
 	            const iconName = state.isPlaying ? 'pause' : 'play';
+	            if (navigator.mediaSession) {
+	                navigator.mediaSession.playbackState = state.isPlaying ? 'playing' : (state.currentTrackId ? 'paused' : 'none');
+	            }
 	            replaceLucideIcon(getCachedElement('mini-play-icon'), iconName);
 	            replaceLucideIcon(getCachedElement('windowedModePlayIcon'), iconName);
 	            replaceLucideIcon(getCachedElement('fsModePlayIcon'), iconName);

@@ -1658,7 +1658,7 @@ function renderSettingsTab() {
                     </div>
                     <label class="text-xs text-gray-400">
                         Custom YouTube API Key
-                        <input type="text" value="${escapeHtml(onlineMusicPrefs.customApiKey || '')}" placeholder="AIza..." class="mt-2 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-3 text-sm text-white placeholder:text-gray-500" onchange="setOnlineMusicCustomApiKey(this.value)">
+                        <input type="password" autocomplete="off" value="${escapeHtml(onlineMusicPrefs.customApiKey || '')}" placeholder="AIza..." class="mt-2 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-3 text-sm text-white placeholder:text-gray-500" onchange="setOnlineMusicCustomApiKey(this.value)">
                     </label>
                     <label class="flex items-start justify-between gap-3 rounded-xl border border-white/10 bg-black/30 px-4 py-3">
                         <span>

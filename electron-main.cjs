@@ -1312,8 +1312,6 @@ function getYtDlpLaunchStrategies() {
     'python',
     'py'
   ]);
-  pythonCandidates.forEach((command) => pushStrategy(command, ['-m', 'yt_dlp']));
-
   resolveExistingPaths([
     path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Python', 'Python312', 'Scripts', 'yt-dlp.exe'),
     path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Python', 'Python313', 'Scripts', 'yt-dlp.exe'),
@@ -1321,7 +1319,24 @@ function getYtDlpLaunchStrategies() {
     'yt-dlp'
   ]).forEach((command) => pushStrategy(command));
 
+  pythonCandidates.forEach((command) => pushStrategy(command, ['-m', 'yt_dlp']));
   return strategies;
+}
+
+const launcherChecks = new Map();
+function checkYtDlpLauncher(strategy) {
+  const key = JSON.stringify(strategy);
+  if (!launcherChecks.has(key)) {
+    launcherChecks.set(key, new Promise((resolve) => {
+      const probe = spawn(strategy.command, [...strategy.prefixArgs, '--version'], {
+        cwd: getChildProcessWorkingDirectory(), windowsHide: true, stdio: 'ignore',
+        env: buildSpawnEnv(), timeout: 8000
+      });
+      probe.once('error', () => resolve(false));
+      probe.once('exit', (code) => resolve(code === 0));
+    }));
+  }
+  return launcherChecks.get(key);
 }
 
 async function spawnYtDlpProcess(args = [], options = {}) {
@@ -1336,6 +1351,7 @@ async function spawnYtDlpProcess(args = [], options = {}) {
 
   for (const strategy of launchStrategies) {
     try {
+      if (!await checkYtDlpLauncher(strategy)) continue;
       const child = await new Promise((resolve, reject) => {
         let settled = false;
         const childProcess = spawn(
@@ -1369,7 +1385,7 @@ async function spawnYtDlpProcess(args = [], options = {}) {
   }
 
   const detail = lastError?.message ? ` Last error: ${lastError.message}` : '';
-  throw new Error(`Unable to start yt-dlp with any supported launcher.${detail}`);
+  throw new Error(`Install yt-dlp or set NEXPLAY_YTDLP_PATH to a working executable, then restart NexPlay.${detail}`);
 }
 
 function getFfmpegBinary() {
@@ -2775,6 +2791,7 @@ async function createWindow() {
     }
   });
   restrictWindowNavigation(win.webContents);
+  win.on('minimize', () => win.webContents.send('nexplay:window-hidden'));
   const version = encodeURIComponent(app.getVersion());
   win.loadURL(`http://${HOST}:${port}/?nexplay_desktop_version=${version}`);
 }
@@ -2885,6 +2902,13 @@ if (!hasSingleInstanceLock) {
       dialog.showErrorBox('NexPlay startup failed', error?.message || 'Unable to start the local NexPlay server.');
       app.quit();
       return;
+    }
+    if (app.isPackaged && process.platform === 'win32' && !process.env.PORTABLE_EXECUTABLE_FILE) {
+      try {
+        require('./desktop-updates.cjs').startUpdates(require('electron-updater').autoUpdater, dialog);
+      } catch (error) {
+        console.warn('Desktop updater unavailable:', error.message);
+      }
     }
     app.on('activate', async () => {
       if (BrowserWindow.getAllWindows().length === 0) {

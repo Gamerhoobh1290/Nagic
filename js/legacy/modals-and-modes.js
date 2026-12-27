@@ -571,15 +571,16 @@ function updateProgress() {
     if (!aud) return;
     const suppressMusicGameMetrics = shouldSuppressMusicGameMetrics();
     const track = getMusicGameTransportTrack();
-    const rawDur = Number(aud.duration);
+    const hasCurrentMedia = localMediaMatchesTrack(track);
+    const rawDur = hasCurrentMedia ? Number(aud.duration) : 0;
     const fallbackDur = track && Number.isFinite(Number(track.duration)) ? Number(track.duration) : 0;
     const dur = (Number.isFinite(rawDur) && rawDur > 0) ? rawDur : (Number.isFinite(fallbackDur) && fallbackDur > 0 ? fallbackDur : 0);
-    const rawCur = Number(aud.currentTime);
+    const rawCur = hasCurrentMedia ? Number(aud.currentTime) : 0;
     const cur = Number.isFinite(rawCur) && rawCur >= 0 ? rawCur : 0;
     const displayCur = dur > 0 ? Math.min(cur, dur) : cur;
     const pct = dur > 0 ? Math.min(100, Math.max(0, (displayCur / dur) * 100)) : 0;
 
-    const delta = recordListeningProgress(track, cur, state.isPlaying, { suppress: suppressMusicGameMetrics });
+    const delta = recordListeningProgress(track, cur, hasCurrentMedia && state.isPlaying, { suppress: suppressMusicGameMetrics });
     // Persist resume position (feature-gated) every ~2s.
     if (!suppressMusicGameMetrics && track && delta > 0) {
         const now = Date.now();
@@ -632,7 +633,7 @@ function updateProgress() {
             }
         }
     };
-    if (!suppressMusicGameMetrics && track && dur > 0 && state.isPlaying) {
+    if (hasCurrentMedia && !suppressMusicGameMetrics && track && dur > 0 && state.isPlaying) {
         const skipOutroSeconds = clampNumber(getAppSettings().playback.skipOutroSeconds, 0, 120, 0);
         const remaining = dur - displayCur;
         if (skipOutroSeconds > 0 && remaining > 0 && remaining <= skipOutroSeconds && skipOutroHandledTrackId !== track.id) {
@@ -974,12 +975,14 @@ function resetMainScrollPosition() {
     // route changes, then again across the next two paint opportunities so a
     // newly rendered page never inherits the previous route's scroll offset.
     scrollArea.style.overflowAnchor = 'none';
+    scrollArea.style.scrollBehavior = 'auto';
     reset();
     requestAnimationFrame(() => {
         reset();
         requestAnimationFrame(() => {
             reset();
             scrollArea.style.overflowAnchor = '';
+            scrollArea.style.scrollBehavior = '';
         });
     });
 }
@@ -993,6 +996,8 @@ async function changeTab(id) {
         clearPrivateSessionRoute({ quiet: true, suppressRender: true });
     }
     if (state.activeTab === 'music-games' && id !== 'music-games') {
+        // Mark the destination before awaiting playback restoration so game callbacks cannot repaint the old view.
+        state.activeTab = id;
         await teardownMusicGamesSession({ restorePlayback: true, resetState: true });
     }
     if (state.activeTab === 'notypad' && id !== 'notypad') {
@@ -1186,6 +1191,13 @@ function toggleTheme(force = null) {
 	            syncModesWithCurrentTrack();
 	        }
 
+function dockPlaybackVideo(container) {
+    const video = els.audio;
+    if (!video || video.parentElement === container) return;
+    if (typeof container.moveBefore === 'function' && video.isConnected) container.moveBefore(video, null);
+    else container.appendChild(video);
+}
+
 function exitVideoFsMode() {
     state.videoFsModeActive = false;
     if (videoControlsHideTimer) { clearTimeout(videoControlsHideTimer); videoControlsHideTimer = null; }
@@ -1204,7 +1216,7 @@ function exitVideoFsMode() {
 
     // Dock the media element back to the hidden engine location.
     if (els.audio) {
-        document.body.appendChild(els.audio);
+        dockPlaybackVideo(document.body);
         els.audio.className = 'hidden';
     }
 
@@ -1262,6 +1274,7 @@ function enterVideoFsMode() {
 	            setVideoSpinner(false);
 	            showVideoControls(true);
 	            updateVideoFullscreenIcon();
+        updateProgress();
         maybeApplyVideoModeDefaults(track);
 }
 
@@ -1327,7 +1340,7 @@ function enterVideoFsMode() {
                 // No large header: floating pill is the single source of truth.
 	                if (els.videoFsModeVideoContainer && els.audio.parentElement !== els.videoFsModeVideoContainer) {
 	                    els.videoFsModeVideoContainer.innerHTML = '';
-	                    els.videoFsModeVideoContainer.appendChild(els.audio);
+	                    dockPlaybackVideo(els.videoFsModeVideoContainer);
 	                }
 		                els.audio.className = 'w-full h-full';
 		                els.audio.classList.remove('hidden');
@@ -1349,7 +1362,7 @@ function enterVideoFsMode() {
 		                if (videoMainTitle) videoMainTitle.textContent = '';
 		                if (videoMeta) videoMeta.textContent = '';
 	                // Dock and hide for songs/windowedMode/fsMode.
-	                document.body.appendChild(els.audio);
+	                dockPlaybackVideo(document.body);
 	                els.audio.className = 'hidden';
 	            }
 	        }

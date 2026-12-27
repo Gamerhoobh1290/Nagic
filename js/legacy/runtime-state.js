@@ -859,7 +859,7 @@ function handleOnlineMusicConnectTimeoutFailure(expectedTrackId = '') {
         return;
     }
     deactivateOnlineMusicTransport({
-        nextPlaybackSource: 'local',
+        nextPlaybackSource: 'online-music',
         stopPlayer: true,
         resetTime: false
     });
@@ -939,6 +939,25 @@ function hasPlayableSource(media = null) {
     return !!src;
 }
 
+function localMediaMatchesTrack(track, { requireLoaded = true } = {}) {
+    const media = els.audio;
+    if (!track?.url || !media || isOnlineMusicTrackRecord(track)) return false;
+    const expected = safeCall(() => new URL(track.url, document.baseURI).href, track.url);
+    return media.src === expected && (!requireLoaded || (media.readyState >= 1 && media.currentSrc === expected));
+}
+
+function saveLocalPlaybackPosition(track = getCurrentTrack()) {
+    if (state.currentPlaybackSource !== 'local' || shouldSuppressMusicGameMetrics() || !localMediaMatchesTrack(track)) return;
+    const time = getMediaCurrentTimeSafe(els.audio);
+    const duration = getMediaDurationSafe(els.audio, track.duration);
+    if (time <= 0 || duration <= 0) return;
+    if (shouldUseLocalResume(duration)) {
+        persistTrackResumeEntry(track, time, duration);
+    } else if (track.type === 'video' && !shouldBypassPrivateSessionTrackPersistence(track)) {
+        writeStorageValue(`nexplay_video_pos_${track.id}`, time);
+    }
+}
+
 async function waitForMediaReady(media = null, timeoutMs = 8000) {
     if (!media || media.readyState >= 1) return true;
     return new Promise((resolve) => {
@@ -958,7 +977,7 @@ async function waitForMediaReady(media = null, timeoutMs = 8000) {
         media.addEventListener('loadedmetadata', onReady, { once: true });
         media.addEventListener('canplay', onReady, { once: true });
         media.addEventListener('error', onError, { once: true });
-        safeCall(() => media.load());
+        if (media.networkState === 0) safeCall(() => media.load());
     });
 }
 
@@ -1379,8 +1398,11 @@ function normalizeQueueTrackIds(ids = [], mediaType = 'any') {
 	            const media = els.audio;
 	            const YTState = window.YT?.PlayerState || {};
 	            const playerState = safeCall(() => onlineMusicPlayer?.getPlayerState?.(), null);
-	            const localActive = !!(media && !media.paused && hasPlayableSource(media));
-	            const onlineActive = !!(online.currentTrackId && (online.isPlaying || playerState === YTState.PLAYING));
+	            const directAudio = isOnlineMusicDirectAudioActive();
+	            const mediaActive = !!(media && !media.paused && hasPlayableSource(media));
+	            const localActive = mediaActive && !directAudio;
+	            const onlineActive = !!(online.currentTrackId && (online.isPlaying || (directAudio && mediaActive)
+                    || (YTState.PLAYING !== undefined && playerState === YTState.PLAYING)));
 	            if (localActive && onlineActive) {
 	                sourceRecoveryInFlight = true;
 	                try {
@@ -1403,27 +1425,15 @@ function normalizeQueueTrackIds(ids = [], mediaType = 'any') {
 	                syncUiAfterRecovery({ clearLoading: false, refreshQueue: false });
 	                return;
 	            }
-	            if (state.currentPlaybackSource === 'online-music' && online.currentTrackId && (!onlineMusicPlayer || typeof onlineMusicPlayer.loadVideoById !== 'function')) {
-	                const retryKey = `online-player-missing:${sanitizeText(online.currentTrackId || '')}`;
-	                if (!consumeRecoveryAttempt('sourceRecovery', retryKey, RECOVERY_RETRY_LIMIT)) {
-	                    resetPlaybackState({ reason: 'online-player-missing-stop' });
-	                } else {
-	                    sourceRecoveryInFlight = true;
-	                    try {
-	                        deactivateOnlineMusicTransport({
-	                            nextPlaybackSource: 'local',
-	                            stopPlayer: true,
-	                            resetTime: false
-	                        });
-	                        logRecovery('source-player-missing', 'Online source was marked active but player was unavailable. Recovered to local idle.', {
-	                            trackId: sanitizeText(online.currentTrackId || '')
-	                        });
-	                        showInternalNotice('Online source failed, switched to safe idle.', 'warn');
-	                    } finally {
-	                        sourceRecoveryInFlight = false;
-	                    }
-	                }
-	                syncUiAfterRecovery({ clearLoading: true, refreshQueue: false });
+	            if (state.currentPlaybackSource === 'online-music' && online.isPlaying && !directAudio
+                    && (!onlineMusicPlayer || typeof onlineMusicPlayer.loadVideoById !== 'function')) {
+	                deactivateOnlineMusicTransport({
+	                    nextPlaybackSource: 'online-music',
+	                    stopPlayer: true,
+	                    resetTime: false
+	                });
+                    state.isPlaying = false;
+	                syncUiAfterRecovery({ clearLoading: false, refreshQueue: false });
 	                return;
 	            }
 	            if (!localActive && !onlineActive && state.isPlaying && !isLoadingSource && !online.connectingTrackId) {
@@ -1439,7 +1449,7 @@ function normalizeQueueTrackIds(ids = [], mediaType = 'any') {
 	                });
 	                if (state.currentPlaybackSource === 'online-music' && online.currentTrackId) {
 	                    safeCall(() => onlineMusicPlayer?.playVideo?.());
-	                } else {
+	                } else if (localMediaMatchesTrack(getCurrentTrack(), { requireLoaded: false })) {
 	                    safePlayMedia(els.audio, { waitForReady: false, timeoutMs: 2500 }).then((ok) => {
 	                        if (ok) return;
 	                        resetPlaybackState({ reason: 'none-active-play-failed' });
@@ -1503,7 +1513,7 @@ function normalizeQueueTrackIds(ids = [], mediaType = 'any') {
 	                        } else if (state.isPlaying && online.isPlaying && !inGrace) {
 	                            playbackHealthFrozenTicks += 1;
 	                        }
-	                        const nearEndWithoutEndEvent = dur > 0 && cur >= Math.max(0, dur - 0.2) && playbackHealthFrozenTicks >= 2;
+	                        const nearEndWithoutEndEvent = online.isPlaying && dur > 0 && cur >= Math.max(0, dur - 0.2) && playbackHealthFrozenTicks >= 2;
 	                        if (nearEndWithoutEndEvent && state.repeatMode !== 'one') {
 	                            logRecovery('online-ended-repair', 'Online track reached end without end-event; advancing queue safely', {
 	                                trackId
@@ -1520,6 +1530,7 @@ function normalizeQueueTrackIds(ids = [], mediaType = 'any') {
 	                    return;
 	                }
 	                const media = els.audio;
+	                if (!localMediaMatchesTrack(track)) return;
 	                const cur = getMediaCurrentTimeSafe(media);
 	                const dur = getMediaDurationSafe(media, track?.duration || 0);
 	                const invalid = !isValidNumber(cur) || cur < 0 || (dur > 0 && cur > dur + 0.5);
@@ -1545,7 +1556,7 @@ function normalizeQueueTrackIds(ids = [], mediaType = 'any') {
 	                } else if (state.isPlaying && media && !media.paused && !inGrace) {
 	                    playbackHealthFrozenTicks += 1;
 	                }
-	                const nearEndWithoutEndEvent = dur > 0 && cur >= Math.max(0, dur - 0.2) && playbackHealthFrozenTicks >= 2;
+	                const nearEndWithoutEndEvent = !media.paused && dur > 0 && cur >= Math.max(0, dur - 0.2) && playbackHealthFrozenTicks >= 2;
 	                if (nearEndWithoutEndEvent && state.repeatMode !== 'one') {
 	                    logRecovery('local-ended-repair', 'Local track reached end without end-event; advancing queue safely', {
 	                        trackId
@@ -1966,6 +1977,7 @@ function getActivePlaybackTrack() {
 	            });
 	            if (opts.stopLocalTransport) {
 	                stopLocalMediaTransport({ resetTime: false });
+	                state.isPlaying = false;
 	            }
 	            state.currentPlaybackSource = 'local';
 	            scheduleDebugOverlayRefresh();
@@ -2085,7 +2097,6 @@ function clearLocalTrackHighlights() {
     let hoverPreviewRaf = null;
     let lastHoverEvent = null;
     let autoManagedVideoPiP = false;
-    let visibilityPauseTriggered = false;
     let skipOutroHandledTrackId = null;
     state.videoSharpness = 0;
     state.videoBrightness = 1; // normalized (1 = neutral)

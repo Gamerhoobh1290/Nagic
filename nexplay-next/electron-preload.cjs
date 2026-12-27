@@ -1,4 +1,5 @@
 const { contextBridge, ipcRenderer } = require('electron');
+ipcRenderer.on('nexplay:window-hidden', () => window.dispatchEvent(new Event('nexplay-window-hidden')));
 
 const ONLINE_TRACK_DOWNLOAD_CHANNEL = 'nexplay:download-online-track';
 const ONLINE_TRACK_DOWNLOAD_PROGRESS_CHANNEL = 'nexplay:online-track-download-progress';

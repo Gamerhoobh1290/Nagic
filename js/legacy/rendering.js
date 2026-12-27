@@ -271,8 +271,8 @@ function renderTracks(opts = {}) {
                     </div>
                 </div>
             </div>
-            <h3 class="font-bold text-sm truncate text-gray-200 mb-1">${track.title}</h3>
-            <p class="text-xs text-gray-500 truncate font-mono tracking-tight">${track.artist}</p>
+            <h3 class="font-bold text-sm truncate text-gray-200 mb-1" title="${escapeHtml(track.title || '')}">${escapeHtml(track.title || '')}</h3>
+            <p class="text-xs text-gray-500 truncate font-mono tracking-tight" title="${escapeHtml(track.artist || '')}">${escapeHtml(track.artist || '')}</p>
             ${renderTopPlayedCountBadge(track)}
         </div>`;
     }).join('')}`;
@@ -457,8 +457,8 @@ function renderStats() {
     if (needsLayout) {
         container.innerHTML = `
             <div id="stats-page" class="w-full flex flex-col items-center justify-start py-10 gap-8 animate-pop-in">
-                <div class="w-full max-w-2xl h-64 holo-panel p-4 rounded-2xl"><canvas id="stats-chart"></canvas></div>
-                <div class="w-full max-w-2xl h-64 holo-panel p-4 rounded-2xl"><canvas id="history-chart"></canvas></div>
+                <div class="w-full max-w-2xl holo-panel p-4 rounded-2xl"><h3 class="text-sm text-gray-200 font-semibold mb-2">Most played tracks (plays)</h3><div class="h-64"><canvas id="stats-chart"></canvas></div></div>
+                <div class="w-full max-w-2xl holo-panel p-4 rounded-2xl"><h3 class="text-sm text-gray-200 font-semibold mb-2">Listening time by day (minutes)</h3><div class="h-64"><canvas id="history-chart"></canvas></div></div>
                 <div id="stats-cover-wall-wrap" data-feature-id="${FEATURE_REGISTRY.creative_dynamic_cover_wall}" class="hidden w-full max-w-2xl holo-panel p-4 rounded-2xl">
                     <div class="flex items-center justify-between mb-3">
                         <h4 class="text-xs uppercase tracking-[0.14em] text-gray-300">Dynamic Cover Wall</h4>
@@ -518,7 +518,8 @@ function renderStats() {
                         },
                         y: {
                             beginAtZero: true,
-                            ticks: { color: '#d1d5db', font: { size: 12 } },
+                            title: { display: true, text: 'Plays', color: '#d1d5db' },
+                            ticks: { color: '#d1d5db', font: { size: 12 }, precision: 0 },
                             grid: { color: 'rgba(255,255,255,0.1)' }
                         }
                     },
@@ -585,6 +586,7 @@ function renderStats() {
                         },
                         y: {
                             beginAtZero: true,
+                            title: { display: true, text: 'Minutes', color: '#d1d5db' },
                             ticks: { color: '#d1d5db', font: { size: 12 } },
                             grid: { color: 'rgba(255,255,255,0.1)' }
                         }
@@ -933,7 +935,7 @@ function renderPlaylists() {
         let html = `<div class="flex items-center justify-between px-4">
                         <div class="text-gray-300 text-sm font-semibold">Playlists</div>
                         <div class="flex gap-2">
-                            <input type="text" id="playlist-name-input" placeholder="New playlist" class="w-40 bg-black/50 border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500">
+                            <input type="text" id="playlist-name-input" onkeydown="if(event.key === 'Enter'){event.preventDefault();createPlaylistFromInput();}" placeholder="New playlist" class="w-40 bg-black/50 border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500">
                             <button onclick="createPlaylistFromInput()" class="px-3 py-2 text-xs bg-white/10 rounded-lg text-white hover:bg-white/20">Create</button>
                         </div>
                     </div>`;
@@ -999,8 +1001,8 @@ function renderPlaylists() {
         return `<div class="flex items-center justify-between px-4 py-2 rounded-xl border border-white/10 bg-[#1a1d26]">
                     <div class="flex items-center gap-3 cursor-pointer" onclick="loadTrack('${t.id}', true, event)">
                         <i data-lucide="${icon}" class="w-4 h-4 text-gray-400"></i>
-                        <span class="text-sm text-gray-200 font-medium truncate max-w-[140px]">${t.title}</span>
-                        <span class="text-xs text-gray-500 truncate max-w-[100px]">${t.artist}</span>
+                        <span class="text-sm text-gray-200 font-medium truncate" title="${escapeHtml(t.title || '')}">${escapeHtml(t.title || '')}</span>
+                        <span class="text-xs text-gray-500 truncate" title="${escapeHtml(t.artist || '')}">${escapeHtml(t.artist || '')}</span>
                     </div>
                     <div class="flex items-center gap-2">
                         <button onclick="moveQueueItemUp(${firstPlaylistIndexByTrackId.get(t.id) ?? -1})" class="hidden"></button>
@@ -1134,11 +1136,12 @@ function addTracksToPlaylist(pid, ids) {
     const pl = state.playlists.find(p => p.id === pid);
     if (!pl) return;
     pl.tracks = pl.tracks || [];
+    let added = 0;
     ids.forEach(id => {
-        if (!pl.tracks.includes(id)) pl.tracks.push(id);
+        if (!pl.tracks.includes(id)) { pl.tracks.push(id); added++; }
     });
     persistPlaylists();
-    showToast(`Added ${ids.length} track(s) to ${pl.name}.`);
+    showToast(added ? `Added ${added} track(s) to ${pl.name}.` : 'Selected tracks are already in this playlist.');
     if (state.activePlaylistId === pid) renderPlaylists();
     clearSelection();
 }
@@ -1168,8 +1171,8 @@ function renderHistory() {
         return `<div onclick="loadTrack('${track.id}', true, event)" class="flex items-center justify-between px-4 py-2 rounded-xl border border-white/10 bg-[#1a1d26] cursor-pointer">
                     <div class="flex items-center gap-3">
                         <i data-lucide="${icon}" class="w-4 h-4 text-gray-400"></i>
-                        <span class="text-sm text-gray-200 font-medium truncate max-w-[140px]">${track.title}</span>
-                        <span class="text-xs text-gray-500 truncate max-w-[100px]">${track.artist}</span>
+                        <span class="text-sm text-gray-200 font-medium truncate" title="${escapeHtml(track.title || '')}">${escapeHtml(track.title || '')}</span>
+                        <span class="text-xs text-gray-500 truncate" title="${escapeHtml(track.artist || '')}">${escapeHtml(track.artist || '')}</span>
                     </div>
                     <div data-track-duration-for="${track.id}" class="text-[10px] text-gray-500 font-mono">${formatTime(track.duration || 0)}</div>
                 </div>`;
@@ -1712,7 +1715,7 @@ function renderMusicGameSongRaceRuntime(race = getMusicGamesState().songRace) {
                     </div>
                     <div class="text-xs font-mono text-gray-400">${timerText} elapsed</div>
                 </div>
-                <div class="mt-5 grid gap-4" style="grid-template-columns:repeat(auto-fit,minmax(11.2rem,1fr));">
+                <div class="mt-5 grid gap-4 overflow-x-auto pb-2" style="grid-template-columns:repeat(5,minmax(11.2rem,1fr));">
                     ${(race.lanes || []).map((lane) => {
                         const progress = Math.max(0, Math.min(100, Number(lane.progress || 0)));
                         const rank = rankMap.get(lane.trackId) || '-';
@@ -2010,15 +2013,15 @@ function restoreMusicGamePlayerShellSnapshot(clearAfterRestore = false) {
 function captureMusicGamePlaybackSnapshot() {
     const games = getMusicGamesState();
     if (games.playbackSnapshot) return games.playbackSnapshot;
-    if (isOnlineMusicPlaybackActive()) {
+    if (isOnlineMusicPlaybackActive() || isOnlineMusicTrackRecord(getCurrentTrack())) {
         const online = getOnlineMusicState();
-        const currentOnlineTrack = getOnlineMusicCurrentTrack();
+        const currentOnlineTrack = isOnlineMusicPlaybackActive() ? getOnlineMusicCurrentTrack() : getCurrentTrack();
         games.playbackSnapshot = {
             source: 'online-music',
             trackId: sanitizeText(currentOnlineTrack?.id || online.currentTrackId || ''),
             trackSnapshot: currentOnlineTrack ? { ...currentOnlineTrack } : null,
-            currentTime: Math.max(0, Number(online.currentTime || 0)),
-            wasPlaying: !!online.isPlaying,
+            currentTime: isOnlineMusicPlaybackActive() ? Math.max(0, Number(online.currentTime || 0)) : 0,
+            wasPlaying: isOnlineMusicPlaybackActive() && !!online.isPlaying,
             queueMode: online.queueMode === 'shuffle' ? 'shuffle' : 'ordered',
             playbackContext: normalizeOnlineMusicPlaybackContext(online.playbackContext || 'library'),
             queueContextView: normalizeOnlineMusicPlaybackContext(online.queueContextView || online.playbackContext || 'library'),
@@ -2032,7 +2035,7 @@ function captureMusicGamePlaybackSnapshot() {
             source: 'local',
             trackId: sanitizeText(currentTrack.id || ''),
             trackSnapshot: { ...currentTrack },
-            currentTime: Math.max(0, Number(els.audio?.currentTime || currentTrack.resumePosition || 0)),
+            currentTime: localMediaMatchesTrack(currentTrack) ? getMediaCurrentTimeSafe(els.audio) : 0,
             wasPlaying: !!state.isPlaying && !!els.audio && !els.audio.paused,
             playbackRate: Number(state.playbackSpeed || els.audio?.playbackRate || 1) || 1
         };
@@ -2303,6 +2306,8 @@ async function restoreMusicGamePlayback() {
         stopLocalMediaTransport({ resetTime: true });
         const restoredOnline = await playOnlineMusicTrack(snapshot.trackId, {
             autoplay: snapshot.wasPlaying,
+            restorePausedSelection: !snapshot.wasPlaying,
+            exactStartTime: true,
             startTime: snapshot.currentTime || 0,
             playbackContext: snapshot.playbackContext || 'library',
             queueContextView: snapshot.queueContextView || snapshot.playbackContext || 'library',
@@ -2311,10 +2316,6 @@ async function restoreMusicGamePlayback() {
             trackSnapshot: snapshot.trackSnapshot || null
         });
         if (!snapshot.wasPlaying) {
-            try {
-                const player = await ensureOnlineMusicPlayer(getOnlineMusicCurrentTrack()?.videoId || '');
-                player.pauseVideo?.();
-            } catch (_) {}
             state.isPlaying = false;
             updatePlayIcons();
         }
@@ -3673,6 +3674,7 @@ async function finishPianoTilesRun(reason = 'complete') {
     piano.highScore = persisted.highScore;
     piano.phase = 'results';
     piano.lastJudgement = reason === 'quit' ? 'Run stopped' : 'Song complete';
+    piano.endReason = reason;
     await restoreMusicGamePlayback();
     if (isMusicGameViewActive('piano-tiles')) renderMusicGames();
 }
@@ -3851,6 +3853,7 @@ async function openMusicGame(gameId = '') {
         }
     }
     renderMusicGames();
+    resetMainScrollPosition();
     if (gameId === 'snake-album-covers') {
         startMusicGameSnake(true);
     } else if (gameId === 'song-race') {
@@ -4632,10 +4635,10 @@ function renderPianoTilesResultsScreen() {
             <div class="rounded-[1.8rem] holo-panel border border-white/10 p-6 md:p-8">
                 <div class="inline-flex items-center gap-2 rounded-full border ${piano.newHighScore ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-100' : 'border-white/10 bg-white/5 text-gray-300'} px-4 py-2 text-[11px] font-black uppercase tracking-[0.18em]">
                     <i data-lucide="${piano.newHighScore ? 'trophy' : 'check-circle-2'}" class="h-4 w-4"></i>
-                    ${piano.newHighScore ? 'New High Score' : 'Run Complete'}
+                    ${piano.endReason === 'quit' ? 'Run Stopped' : (piano.newHighScore ? 'New High Score' : 'Run Complete')}
                 </div>
                 <h3 class="mt-5 text-4xl font-black tracking-tight text-white">${Number(piano.score || 0).toLocaleString()}</h3>
-                <p class="mt-3 text-sm leading-7 text-gray-400">${track ? escapeHtml(track.title || 'Selected track') : 'Selected track'} finished with ${Number(piano.hits || 0)} hits and ${Number(piano.misses || 0)} misses.</p>
+                <p class="mt-3 text-sm leading-7 text-gray-400">${track ? escapeHtml(track.title || 'Selected track') : 'Selected track'} ${piano.endReason === 'quit' ? 'stopped' : 'finished'} with ${Number(piano.hits || 0)} hits and ${Number(piano.misses || 0)} misses.</p>
                 <div class="mt-6 grid gap-3 sm:grid-cols-3">
                     <div class="rounded-[1.25rem] border border-white/10 bg-black/30 px-4 py-4">
                         <div class="text-[10px] font-black uppercase tracking-[0.18em] text-gray-500">Highest</div>
@@ -5134,6 +5137,7 @@ async function startMemoryPlaylistRound(options = {}) {
                 restoreAfterEnd: false
             });
         }
+        if (!isMusicGameViewActive('memory-playlist') || getMusicGamesState().memoryPlaylist.revealToken !== revealToken) return false;
         if (!snippetStarted) {
             await stopMusicGamePreview({ restore: false, resetShell: false });
             memory.showingSequence = false;
@@ -5147,6 +5151,7 @@ async function startMemoryPlaylistRound(options = {}) {
             memory.feedback = 'Snippet source failed. Building a fresh pattern now.';
             if (!syncMemoryPlaylistDom()) renderMusicGames();
             await waitForMusicGame(240);
+            if (!isMusicGameViewActive('memory-playlist') || getMusicGamesState().memoryPlaylist.revealToken !== revealToken) return false;
             return startMemoryPlaylistRound({
                 reset: false,
                 replay: false,
@@ -5154,10 +5159,7 @@ async function startMemoryPlaylistRound(options = {}) {
             });
         }
         await waitForMusicGame(10150);
-        if (!isMusicGameViewActive('memory-playlist') || getMusicGamesState().memoryPlaylist.revealToken !== revealToken) {
-            await stopMusicGamePreview({ restore: false, resetShell: false });
-            return false;
-        }
+        if (!isMusicGameViewActive('memory-playlist') || getMusicGamesState().memoryPlaylist.revealToken !== revealToken) return false;
         await stopMusicGamePreview({ restore: false, resetShell: false });
         if (!syncMemoryPlaylistDom()) renderMusicGames();
         await waitForMusicGame(210);
@@ -5500,7 +5502,7 @@ async function answerFinishTheLyrics(value = '') {
             if (!previewEnded && getMusicGamesState().preview.active) {
                 await stopMusicGamePreview({ restore: false, resetShell: false });
             }
-        } else {
+        } else if (isMusicGameViewActive('finish-the-lyrics')) {
             lyrics.feedback = 'Snippet failed to play. Moving to the next lyric.';
             renderMusicGames();
         }

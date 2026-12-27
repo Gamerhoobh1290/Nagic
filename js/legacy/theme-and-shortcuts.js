@@ -1219,7 +1219,7 @@ function getCommandPaletteTrackEntries(query) {
         id: `track-${track.id}`,
         group: normalizedQuery ? 'Tracks' : 'Recent',
         label: track.title || track.fileName || 'Untitled Track',
-        hint: [track.artist || (track.type === 'video' ? 'Video' : 'Unknown artist'), track.type === 'video' ? 'Video' : 'Audio'].filter(Boolean).join(' &middot; '),
+        hint: [track.artist || (track.type === 'video' ? 'Video' : 'Unknown artist'), track.type === 'video' ? 'Video' : 'Audio'].filter(Boolean).join(' · '),
         icon: track.type === 'video' ? 'video' : 'music',
         run: () => loadTrack(track.id, true),
         trackId: track.id

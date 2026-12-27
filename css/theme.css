@@ -399,3 +399,11 @@ body.theme-light .setting-help-tooltip {
     border-color: rgba(148, 163, 184, 0.32);
     color: #e2e8f0;
 }
+
+/* Header controls retain their dark surfaces in the light theme. */
+body.theme-light #command-palette-trigger,
+body.theme-light #command-palette-trigger :is(.text-gray-200, .text-gray-400),
+body.theme-light #sort-select { color: #e2e8f0 !important; }
+body.theme-light #header-search-wrap #search-input { color: #f8fafc !important; }
+body.theme-light #header-search-wrap #search-input::placeholder { color: #cbd5e1 !important; opacity: 1; }
+body.theme-light .header-sort-control svg { color: #cbd5e1 !important; }

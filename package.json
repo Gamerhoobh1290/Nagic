@@ -1,6 +1,6 @@
 {
   "name": "nexplay-next",
-  "version": "2.2.3",
+  "version": "2.2.4",
   "description": "NexPlay desktop application",
   "author": "NexPlay",
   "private": true,
@@ -8,6 +8,7 @@
   "main": "electron-main.cjs",
   "scripts": {
     "start": "electron .",
+    "dist:release": "electron-builder --win nsis --publish never --config.directories.output=dist-release",
     "dist:win": "electron-builder --win nsis portable",
     "dist:installer": "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$ErrorActionPreference = 'Stop'; $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'; $stagingOut = '.\\dist-installer-build-' + $stamp; npx electron-builder --win nsis --config.directories.output=$stagingOut; if ($LASTEXITCODE -ne 0) { throw ('electron-builder failed with exit code ' + $LASTEXITCODE + '.') }; New-Item -ItemType Directory -Path '.\\dist-installer' -Force | Out-Null; $setup = Get-ChildItem -LiteralPath $stagingOut -Filter 'NexPlay Setup *.exe' | Sort-Object LastWriteTime -Descending | Select-Object -First 1; if (-not $setup) { throw 'NexPlay setup artifact was not found in staging output.' }; Copy-Item -LiteralPath $setup.FullName -Destination (Join-Path '.\\dist-installer' $setup.Name) -Force; $blockMapPath = $setup.FullName + '.blockmap'; if (Test-Path -LiteralPath $blockMapPath) { Copy-Item -LiteralPath $blockMapPath -Destination (Join-Path '.\\dist-installer' ([IO.Path]::GetFileName($blockMapPath))) -Force }; $builderDebug = Join-Path $stagingOut 'builder-debug.yml'; if (Test-Path -LiteralPath $builderDebug) { Copy-Item -LiteralPath $builderDebug -Destination '.\\dist-installer\\builder-debug.yml' -Force }\"",
     "make:uninstaller": "powershell -NoProfile -ExecutionPolicy Bypass -Command \"New-Item -ItemType Directory -Path 'dist' -Force | Out-Null; dotnet publish '.\\tools\\NexPlayUninstallerExe\\NexPlayUninstallerExe.csproj' -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o '.\\dist\\uninstaller-exe'; Copy-Item -LiteralPath '.\\dist\\uninstaller-exe\\NexPlayUninstaller.exe' -Destination '.\\dist\\NexPlay Uninstaller.exe' -Force\"",
@@ -27,6 +28,7 @@
   },
   "devDependencies": {
     "@types/node": "24.13.3",
+    "@types/semver": "7.8.0",
     "electron": "43.7.9",
     "electron-builder": "26.15.3",
     "postcss": "8.5.10",
@@ -36,7 +38,13 @@
   "build": {
     "appId": "com.nexplay.app",
     "productName": "NexPlay",
-    "buildVersion": "2.2.3.0",
+    "buildVersion": "2.2.4.0",
+    "publish": {
+      "provider": "github",
+      "owner": "Gamerhoobh1290",
+      "repo": "NexPlay",
+      "releaseType": "release"
+    },
     "files": [
       "index.html",
       "NexPlay.html",
@@ -52,6 +60,7 @@
       "manifest.iphone.webmanifest",
       "sw.js",
       "electron-main.cjs",
+      "desktop-updates.cjs",
       "NexPlay_N_final_256.ico",
       "nexplay-icon-brand.png",
       "package.json"
@@ -76,6 +85,7 @@
     "@fontsource/outfit": "5.3.0",
     "@fontsource/space-mono": "5.3.0",
     "chart.js": "4.5.1",
+    "electron-updater": "6.8.11",
     "lucide": "1.25.0"
   }
 }

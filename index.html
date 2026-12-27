@@ -289,7 +289,7 @@
                             <div class="flex flex-col md:flex-row gap-2">
                                 <input id="video-url-input" type="url" placeholder="https://www.youtube.com/watch?v=..." class="flex-1 bg-black/60 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-cyan-500">
                                 <button id="video-url-load-btn" class="px-4 py-3 rounded-xl bg-white text-black text-xs font-black uppercase tracking-wide hover:scale-[1.02] transition-transform">Load</button>
-                                <button id="video-url-save-btn" class="px-4 py-3 rounded-xl bg-white/10 border border-white/15 text-white text-xs font-bold uppercase tracking-wide hover:bg-white/20 transition-colors">Save</button>
+                                <button id="video-url-save-btn" disabled class="px-4 py-3 rounded-xl bg-white/10 border border-white/15 text-white text-xs font-bold uppercase tracking-wide hover:bg-white/20 transition-colors">Save</button>
                             </div>
                             <p id="video-url-feedback" class="text-xs text-gray-400">Ready. Paste a URL and NexPlay will auto-detect the player.</p>
                             <div id="video-url-player" class="video-url-player-shell rounded-xl overflow-hidden border border-white/10">
@@ -338,6 +338,7 @@
                                             <input id="online-music-playlist-url-input" type="text" placeholder="https://music.youtube.com/playlist?list=..." class="flex-1 bg-black/50 border border-white/10 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:outline-none focus:border-cyan-500">
                                             <button type="button" id="online-music-playlist-import-btn" class="shrink-0 px-4 py-2 rounded-lg border border-cyan-500/40 bg-cyan-500/10 text-[11px] font-black uppercase tracking-wide text-cyan-100 hover:bg-cyan-500/20 transition">Import playlist</button>
                                         </div>
+                                        <p id="online-music-playlist-feedback" role="status" class="text-xs text-gray-400"></p>
                                     </div>
                                     <div class="rounded-xl border border-white/10 bg-black/25 p-3 space-y-2">
                                         <div class="text-[10px] font-black uppercase tracking-[0.16em] text-emerald-300/80">Spotify to YouTube Music</div>
@@ -808,9 +809,10 @@
             </div>
             <div data-feature-id="core_queue_snapshots" class="hidden mt-2 flex items-center gap-2">
                 <button onclick="saveQueueSnapshotPrompt()" class="px-2 py-1 rounded-lg border border-white/10 text-[10px] uppercase tracking-wide text-gray-200 hover:bg-white/10">Save Snapshot</button>
-                <select id="queue-snapshot-picker" onchange="loadQueueSnapshotFromPicker(this.value)" class="flex-1 bg-black/40 border border-white/10 rounded-lg px-2 py-1 text-[10px] text-white">
+                <select id="queue-snapshot-picker" aria-label="Queue snapshot" class="min-w-0 flex-1 bg-black/40 border border-white/10 rounded-lg px-2 py-1 text-[10px] text-white">
                     <option value="">Load snapshot...</option>
                 </select>
+                <button onclick="loadQueueSnapshotFromPicker(document.getElementById('queue-snapshot-picker').value)" class="px-2 py-1 rounded-lg border border-white/10 text-[10px] uppercase tracking-wide text-gray-200 hover:bg-white/10">Load</button>
                 <button onclick="deleteQueueSnapshotFromPicker()" class="px-2 py-1 rounded-lg border border-red-500/40 text-[10px] uppercase tracking-wide text-red-200 hover:bg-red-500/20">Delete</button>
             </div>
         </div>
@@ -931,7 +933,7 @@
                 <div>
                     <label class="text-[10px] uppercase font-bold text-gray-500 ml-1">Or Create New</label>
                     <div class="flex gap-2 mt-1">
-                        <input type="text" id="playlist-new-name" placeholder="Playlist name" class="flex-1 bg-black/50 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500">
+                        <input type="text" id="playlist-new-name" onkeydown="if(event.key === 'Enter'){event.preventDefault();createPlaylistFromModal();}" placeholder="Playlist name" class="flex-1 bg-black/50 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500">
                         <button onclick="createPlaylistFromModal()" class="px-4 py-2 text-xs bg-white/10 rounded-lg text-white hover:bg-white/20">Create</button>
                     </div>
                 </div>

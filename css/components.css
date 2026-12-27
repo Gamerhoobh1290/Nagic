@@ -751,7 +751,7 @@ body[data-density="compact"] #settings-page .holo-panel {
 
 
 #windowedModeLyricsContent .lyrics-line.opacity-30 {
-    opacity: 0.34 !important;
+    opacity: 0.82 !important;
 }
 
 
@@ -2668,11 +2668,14 @@ button.music-games-piano-key {
 @media (min-width: 768px) {
     #shuffle-btn,
     #repeat-btn,
-    #mini-bookmark-btn,
-    #mini-moment-btn {
+    #mini-bookmark-btn:not(.hidden),
+    #mini-moment-btn:not(.hidden) {
         display: inline-flex !important;
     }
 }
+
+#mini-bookmark-btn.hidden { display: none !important; }
+#video-url-save-btn:disabled { opacity: .45; cursor: not-allowed; }
 
 
 
@@ -2994,4 +2997,11 @@ button.music-games-piano-key {
     .header-overflow-panel {
         transition: none;
     }
+}
+
+/* Keep selection actions clear of the floating player and usable on narrow windows. */
+#bulk-bar { bottom: 9rem; max-width: calc(100vw - 1rem); flex-wrap: wrap; justify-content: center; }
+@media (max-width: 1023px) {
+    [data-online-music-track-row] > div { flex-direction: column; align-items: stretch; }
+    [data-online-music-track-row] > div > div { min-width: 0; }
 }

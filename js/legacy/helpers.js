@@ -3344,6 +3344,11 @@ function renderPrivateSessionCollections() {
     if (onlineEl) onlineEl.innerHTML = renderPrivateSessionOnlineResults();
     if (playlistsEl) playlistsEl.innerHTML = renderPrivateSessionPlaylists();
     const privateState = getPrivateSessionState();
+    const count = privateState.searchResults?.length || 0;
+    document.querySelectorAll('[data-vault-results]').forEach((element) => {
+        const label = element.dataset.vaultResults;
+        element.textContent = label ? `${count} ${label}${count === 1 ? '' : 's'}` : String(count);
+    });
     setPrivateSessionFeedback(privateState.feedback || '', privateState.feedbackTone || 'info');
     syncPrivateSessionClock();
     syncPrivateSessionModeUi();
@@ -3385,7 +3390,7 @@ function renderPrivateSessionPage() {
                                 <h2 class="mt-4 text-3xl font-black tracking-normal text-white md:text-5xl">NexPlay Vault</h2>
                                 <div class="mt-3 flex flex-wrap gap-2 text-[10px] font-black uppercase tracking-[0.16em] text-stone-300">
                                     <span class="border-l border-rose-200/25 pl-3">${temporaryCount} temp track${temporaryCount === 1 ? '' : 's'}</span>
-                                    <span class="border-l border-rose-200/25 pl-3">${searchCount} search result${searchCount === 1 ? '' : 's'}</span>
+                                    <span data-vault-results="search result" class="border-l border-rose-200/25 pl-3">${searchCount} search result${searchCount === 1 ? '' : 's'}</span>
                                     <span class="border-l border-rose-200/25 pl-3">${playlistCount} playlist${playlistCount === 1 ? '' : 's'}</span>
                                 </div>
                             </div>
@@ -3429,7 +3434,7 @@ function renderPrivateSessionPage() {
                                         <div class="text-[10px] font-black uppercase tracking-[0.16em] text-stone-500">Temp</div>
                                     </div>
                                     <div>
-                                        <div class="text-2xl font-black text-white">${searchCount}</div>
+                                        <div data-vault-results="" class="text-2xl font-black text-white">${searchCount}</div>
                                         <div class="text-[10px] font-black uppercase tracking-[0.16em] text-stone-500">Results</div>
                                     </div>
                                     <div>
@@ -3465,7 +3470,7 @@ function renderPrivateSessionPage() {
                                 <div class="text-[10px] font-black uppercase tracking-[0.18em] text-rose-100/80">Online Vault</div>
                                 <div class="mt-1 text-sm text-stone-300">${escapeHtml(privateViewLabel)} view</div>
                             </div>
-                            <span class="rounded-full border border-rose-200/15 bg-black/50 px-3 py-2 text-[10px] font-black uppercase tracking-[0.16em] text-rose-50">${searchCount} results</span>
+                            <span data-vault-results="result" class="rounded-full border border-rose-200/15 bg-black/50 px-3 py-2 text-[10px] font-black uppercase tracking-[0.16em] text-rose-50">${searchCount} results</span>
                         </div>
                         <div id="private-session-online-results" class="space-y-2"></div>
                     </section>
@@ -3488,8 +3493,7 @@ function getPreferredPlaybackSpeedForTrack(track = null) {
 
 function shouldUseLocalResume(duration = 0) {
     const prefs = getAppSettings().resume;
-    return isFeatureEnabled(FEATURE_REGISTRY.core_universal_resume)
-        && !!prefs.localEnabled
+    return !!prefs.localEnabled
         && Number(duration || 0) >= Number(prefs.minimumDurationSeconds || 0);
 }
 
@@ -3749,7 +3753,7 @@ function restoreTotalListeningTime(payload = {}) {
 	            const sourceMode = sanitizeRuntimeSourceMode(state.currentPlaybackSource || 'local');
 	            const currentTime = sourceMode === 'online-music'
 	                ? Math.max(0, Number(online.currentTime || 0))
-	                : Math.max(0, Number(els.audio?.currentTime || 0));
+	                : (localMediaMatchesTrack(getCurrentTrack()) ? getMediaCurrentTimeSafe(els.audio) : 0);
 	            const payload = {
 	                schemaVersion: SESSION_SNAPSHOT_SCHEMA_VERSION,
 	                updatedAt: Date.now(),
@@ -4142,13 +4146,13 @@ function replaceNotyPadSelection(insertText = '') {
     if (!textarea) return;
     const start = Number(textarea.selectionStart ?? textarea.value.length);
     const end = Number(textarea.selectionEnd ?? start);
-    const nextValue = `${textarea.value.slice(0, start)}${insertText}${textarea.value.slice(end)}`;
-    textarea.value = nextValue;
-    const nextCursor = start + insertText.length;
-    textarea.selectionStart = nextCursor;
-    textarea.selectionEnd = nextCursor;
     textarea.focus();
-    updateNotyPadText(nextValue);
+    textarea.setSelectionRange(start, end);
+    // Chromium's insertText command participates in the native undo stack.
+    if (!document.execCommand('insertText', false, insertText)) {
+        textarea.setRangeText(insertText, start, end, 'end');
+    }
+    updateNotyPadText(textarea.value);
 }
 
 function insertNotyPadTimestamp() {
@@ -4230,10 +4234,7 @@ function handleNotyPadKeydown(event) {
         persistNotyPadNow({ quiet: false, showToastOnSuccess: true });
         return;
     }
-    if (event.key === 'Tab') {
-        event.preventDefault();
-        replaceNotyPadSelection('    ');
-    }
+    // Tab remains available for keyboard navigation out of the editor.
 }
 
 function renderNotyPadTab() {
@@ -4337,9 +4338,10 @@ function syncHeaderActionVisibility() {
     const importMobile = document.getElementById('import-media-btn-mobile');
     const viewModeToggle = document.getElementById('view-mode-toggle');
     const multiSelect = document.getElementById('multi-select-toggle');
-    setHeaderControlHidden(searchWrap, shouldHideLibraryControls);
+    const isLibraryView = ['all', 'audio', 'videos', 'favorites'].includes(state.activeTab);
+    setHeaderControlHidden(searchWrap, shouldHideLibraryControls || !isLibraryView);
     setHeaderControlHidden(libraryToggle, shouldHideLibraryControls);
-    setHeaderControlHidden(sortWrap, shouldHideLibraryControls);
+    setHeaderControlHidden(sortWrap, shouldHideLibraryControls || !isLibraryView);
     setHeaderControlHidden(importDesktop, shouldHideLibraryControls);
     setHeaderControlHidden(importMobile, shouldHideLibraryControls);
     setHeaderControlHidden(viewModeToggle, shouldHideLibraryControls);

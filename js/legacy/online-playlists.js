@@ -220,7 +220,57 @@ function updateVideoUrlFeedback(message, tone = 'info') {
     else feedback.classList.add('text-gray-400');
 }
 
+let releaseVideoFrame = null;
+function connectVideoFrame(frame, provider) {
+    const origin = new URL(frame.src).origin;
+    const send = (payload) => frame.contentWindow?.postMessage(JSON.stringify(payload), origin);
+    const subscribe = () => {
+        if (provider === 'youtube') {
+            send({ event: 'listening', id: frame.id });
+            send({ event: 'command', func: 'addEventListener', args: ['onStateChange'] });
+        } else if (provider === 'vimeo') {
+            send({ method: 'addEventListener', value: 'play' });
+        }
+    };
+    const onMessage = (event) => {
+        if (event.source !== frame.contentWindow || event.origin !== origin) return;
+        let data = event.data;
+        if (typeof data === 'string') {
+            try { data = JSON.parse(data); } catch (_) { return; }
+        }
+        if (data?.event === 'ready' || data?.event === 'onReady') subscribe();
+        const playerState = data?.event === 'onStateChange' ? data.info : data?.info?.playerState;
+        if (data?.event === 'play' || data?.event === 'playing'
+            || (playerState === 1 && !playing)) {
+            playing = true;
+            window.pauseNexPlayForOnlineVideo?.();
+        } else if ([0, 2, 5].includes(playerState) || data?.event === 'pause') {
+            playing = false;
+        }
+    };
+    let playing = false;
+    frame.addEventListener('load', subscribe);
+    window.addEventListener('message', onMessage);
+    releaseVideoFrame = () => {
+        frame.removeEventListener('load', subscribe);
+        window.removeEventListener('message', onMessage);
+        releaseVideoFrame = null;
+    };
+    window.pauseOnlineVideo = () => {
+        if (provider === 'youtube') send({ event: 'command', func: 'pauseVideo', args: [] });
+        else if (provider === 'vimeo') send({ method: 'pause' });
+        else {
+            // Dailymotion embeds without the SDK have no dependable pause command.
+            releaseVideoFrame?.();
+            frame.remove();
+            window.pauseOnlineVideo = null;
+        }
+    };
+}
+
 function teardownVideoUrlHostPlayback(host) {
+    releaseVideoFrame?.();
+    window.pauseOnlineVideo = null;
     if (!host || typeof host.querySelector !== 'function') return;
     const mounted = host.querySelector('iframe, video');
     if (!mounted) return;
@@ -277,6 +327,8 @@ function renderVideoUrlPlayer(source = null) {
         video.controls = true;
         video.preload = 'metadata';
         video.playsInline = true;
+        video.addEventListener('play', () => window.pauseNexPlayForOnlineVideo?.());
+        window.pauseOnlineVideo = () => video.pause();
         video.src = source.sourceUrl;
         if (shouldUseOnlineResume()) {
             const resumeEntry = getStoredOnlineResume(source);
@@ -306,7 +358,13 @@ function renderVideoUrlPlayer(source = null) {
     }
 
     const iframe = document.createElement('iframe');
-    iframe.src = source.embedUrl || source.sourceUrl || source.canonicalUrl;
+    const embed = new URL(source.embedUrl || source.sourceUrl || source.canonicalUrl);
+    if (sourceType === 'youtube') embed.searchParams.set('enablejsapi', '1');
+    if (sourceType === 'vimeo') embed.searchParams.set('api', '1');
+    iframe.id = 'online-video-frame';
+    iframe.src = embed.href;
+    connectVideoFrame(iframe, sourceType);
+    if (embed.searchParams.get('autoplay') === '1') window.pauseNexPlayForOnlineVideo?.();
     iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
     iframe.allowFullscreen = true;
     iframe.loading = 'lazy';
@@ -600,6 +658,8 @@ function loadDetectedVideoSource(source, { fromLibrary = false } = {}) {
     }
     const input = document.getElementById('video-url-input');
     if (input) input.value = source.canonicalUrl || source.rawUrl || '';
+    const save = document.getElementById('video-url-save-btn');
+    if (save) save.disabled = false;
     if (source.sourceType === 'youtube' && !getSafeAppOrigin()) {
         updateVideoUrlFeedback('YouTube embeds can fail in local/app mode (Error 153). Open NexPlay on http://localhost:5000/ for inline playback.', 'warn');
     } else {
@@ -612,6 +672,8 @@ function loadPastedVideoUrl(options = {}) {
     const opts = { autoSave: false, quiet: false, ...options };
     const input = document.getElementById('video-url-input');
     const raw = (input?.value || '').trim();
+    const save = document.getElementById('video-url-save-btn');
+    if (save) save.disabled = true;
     if (!raw) {
         updateVideoUrlFeedback('Paste a URL first.', 'warn');
         if (!opts.quiet) showToast('Paste a URL first.', 'error');
@@ -633,9 +695,8 @@ function saveCurrentVideoUrl(options = {}) {
     const opts = { quiet: false, ...options };
     const input = document.getElementById('video-url-input');
     const inputUrl = (input?.value || '').trim();
-    let source = state.currentUrlVideoSource;
-
-    if (!source && inputUrl) {
+    let source = null;
+    if (inputUrl) {
         try {
             source = detectVideoSource(inputUrl);
         } catch (err) {
@@ -1486,9 +1547,11 @@ function shouldIgnoreOnlineMusicTransport(track = getOnlineMusicCurrentTrack(), 
     if (opts.nextPlaybackSource !== 'online-music') {
         const localActive = !!(els.audio && !els.audio.paused && hasPlayableSource(els.audio));
         state.isPlaying = localActive;
+    } else {
+        state.isPlaying = false;
     }
     stopOnlineMusicDirectAudioTransport({
-        clearSource: opts.nextPlaybackSource !== 'online-music',
+        clearSource: true,
         resetTime: !!opts.resetTime
     });
 	            if (opts.stopPlayer && onlineMusicPlayer) {
@@ -1539,6 +1602,7 @@ function silenceActivePlaybackForOnlineSwitch(track = null, options = {}) {
     const online = getOnlineMusicState();
     const trackId = normalizeOnlineMusicTrackId(track?.id || track || '');
     const shouldAutoplay = options.autoplay !== false;
+    if (typeof saveLocalPlaybackPosition === 'function') saveLocalPlaybackPosition();
     state.currentPlaybackSource = 'online-music';
     state.isPlaying = false;
     online.isPlaying = false;

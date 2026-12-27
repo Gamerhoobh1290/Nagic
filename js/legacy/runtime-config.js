@@ -170,7 +170,7 @@ const EXTENDED_STORAGE_KEYS = Object.freeze({
     });
 const BACKUP_SCHEMA_VERSION = 'nexplay_backup_v1';
 const FEATURE_META = Object.freeze({
-    core_universal_resume: { title: 'Universal Resume', hint: 'Resume audio/video/direct URL and provider metadata' },
+    core_universal_resume: { title: 'Universal Resume', hint: 'Enable saved positions for Online Videos' },
     core_queue_snapshots: { title: 'Queue Snapshots', hint: 'Save and restore named queue states' },
     core_smart_autoqueue: { title: 'Smart Auto-Queue 2.0', hint: 'Weighted queue scoring with deterministic ordering' },
     core_chapter_bookmarks: { title: 'Chapter Bookmarks', hint: 'Per-track timestamp bookmarks with labels' },
@@ -244,7 +244,7 @@ const MUSIC_GAME_DEFINITIONS = Object.freeze([
         id: 'memory-playlist',
         title: 'Memory Playlist Game',
         icon: 'list-music',
-        description: 'Replay cover-flash patterns with strike limits, hint reveals, and automatic round escalation.',
+        description: 'Replay audio snippet patterns with strike limits, snippet hints, and automatic round escalation.',
         accent: 'from-violet-500/18 via-fuchsia-300/10 to-transparent'
     },
     {

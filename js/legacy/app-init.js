@@ -263,6 +263,7 @@ function setupEventListeners() {
     // Audio Events
 	            els.audio.addEventListener('loadedmetadata', () => {
             if (isOnlineMusicDirectAudioActive()) {
+                if (els.audio.currentSrc !== els.audio.src) return;
                 finishSourceLoad();
                 const online = getOnlineMusicState();
                 const current = getOnlineMusicCurrentTrack();
@@ -274,7 +275,6 @@ function setupEventListeners() {
                         updateVisibleTrackDurationLabels(current.id, dur);
                     }
                 }
-                online.currentTime = getMediaCurrentTimeSafe(els.audio);
                 state.currentPlaybackSource = 'online-music';
                 clearOnlineMusicConnectTimeout();
                 clearOnlineMusicConnectingAttempt({ trackId: onlineMusicDirectAudioMode.trackId, sessionId: online.sessionId });
@@ -284,10 +284,12 @@ function setupEventListeners() {
                 return;
             }
 	                if (state.currentPlaybackSource === 'online-music') return;
-	                finishSourceLoad();
-	                const dur = els.audio.duration;
             const isolatePreviewUi = isMusicGamePreviewActive();
             const suppressMusicGameMetrics = shouldSuppressMusicGameMetrics();
+            const track = getMusicGameTransportTrack();
+            if (!localMediaMatchesTrack(track)) return;
+	                finishSourceLoad();
+	                const dur = els.audio.duration;
 	                if(dur && !isNaN(dur)) {
                 if (!isolatePreviewUi) {
 	                        ['mini-seek-slider', 'windowedModeSeekSlider', 'fsModeSeekSlider', 'videoFsModeSeekSlider'].forEach(s => { 
@@ -310,7 +312,6 @@ function setupEventListeners() {
 	                            if (bar) bar.style.width = '0%';
 	                        });
                 }
-            const track = getMusicGameTransportTrack();
             if (track) {
                 track.duration = dur;
                 updateVisibleTrackDurationLabels(track.id, dur);
@@ -319,15 +320,13 @@ function setupEventListeners() {
                     if (track.type === 'video') {
                         applyRememberedVideoAdjustments(track);
                     }
-                    if (!pendingResumeTime && shouldUseLocalResume(dur)) {
+                    if (pendingResumeTime === null && shouldUseLocalResume(dur)) {
                         const storedResume = getStoredTrackResume(track);
                         if (storedResume > 1) pendingResumeTime = storedResume;
                     }
-                    if (pendingResumeTime) {
+                    if (pendingResumeTime !== null) {
                         const target = Math.min(pendingResumeTime, Math.max(0, dur - 0.25));
-                        if (target > 1) {
-                            safeSeekMedia(els.audio, target);
-                        }
+                        safeSeekMedia(els.audio, target);
                         pendingResumeTime = null;
                     } else {
                         const introSkip = clampNumber(getAppSettings().playback.skipIntroSeconds, 0, 120, 0);
@@ -342,7 +341,10 @@ function setupEventListeners() {
 	                    const rem = document.getElementById('videoFsTimeRemaining');
 	                    if (rem && !isolatePreviewUi) rem.textContent = `-${formatClock(dur)}`;
             if (!suppressMusicGameMetrics && track?.type === 'video') maybeApplyVideoModeDefaults(track);
-	                    if (!isolatePreviewUi) refreshLiveViews();
+	                    if (!isolatePreviewUi) {
+                        updateProgress();
+                        refreshLiveViews();
+                    }
 	                }
 	            });
     els.audio.addEventListener('leavepictureinpicture', () => {
@@ -357,6 +359,7 @@ function setupEventListeners() {
             updateProgress();
         };
 	            els.audio.addEventListener('ended', () => { 
+            if (!els.audio.ended) return;
             if (isOnlineMusicDirectAudioActive()) {
                 const online = getOnlineMusicState();
                 const current = getOnlineMusicCurrentTrack();
@@ -388,7 +391,7 @@ function setupEventListeners() {
                 playNext();
                 return;
             }
-	                if (state.currentPlaybackSource === 'online-music') return;
+	                if (state.currentPlaybackSource === 'online-music' || !localMediaMatchesTrack(getMusicGameTransportTrack())) return;
 	                logPlaybackState('ended', 'Local media ended', {
 	                    trackId: sanitizeText(state.currentTrackId || ''),
 	                    repeatMode: sanitizeText(state.repeatMode || 'none')
@@ -425,13 +428,17 @@ function setupEventListeners() {
 	                playNext();
 	            });
 	            els.audio.addEventListener('play', () => { 
+            if (els.audio.paused) return;
             if (isOnlineMusicDirectAudioActive()) {
+                if (els.audio.currentSrc !== els.audio.src) return;
+                window.pauseOnlineVideo?.();
                 clearOnlineMusicDirectAudioStallTimer();
                 finishSourceLoad();
                 const online = getOnlineMusicState();
                 state.currentPlaybackSource = 'online-music';
                 online.isPlaying = true;
                 state.isPlaying = true;
+                recordOnlineMusicPlaybackStart();
                 clearOnlineMusicConnectTimeout();
                 clearOnlineMusicConnectingAttempt({ trackId: onlineMusicDirectAudioMode.trackId, sessionId: online.sessionId });
                 startOnlineMusicProgressTimer();
@@ -447,10 +454,11 @@ function setupEventListeners() {
                 }
                 return;
             }
-	                if (state.currentPlaybackSource === 'online-music') {
+	                if (state.currentPlaybackSource === 'online-music' || !localMediaMatchesTrack(getMusicGameTransportTrack())) {
 	                    safePauseMedia(els.audio);
 	                    return;
 	                }
+	                window.pauseOnlineVideo?.();
 	                finishSourceLoad();
 	                handoffToLocalPlayback({ resetOnlineTime: false, stopLocalTransport: false });
 	                state.currentPlaybackSource = 'local';
@@ -468,6 +476,7 @@ function setupEventListeners() {
             current.playCount = (current.playCount || 0) + 1;
             state.lastCountedTrackId = current.id;
             persistTrackMetadata(current);
+            recordPlaybackHistory(current);
         }
         if (current && isPrivateSessionTrackRecord(current) && isPrivateSessionRouteActive()) {
             renderPrivateSessionCollections();
@@ -483,6 +492,7 @@ function setupEventListeners() {
         }, 250);
 	            });
 	            els.audio.addEventListener('pause', () => { 
+            if (!els.audio.paused) return;
             if (isOnlineMusicDirectAudioActive()) {
                 clearOnlineMusicDirectAudioStallTimer();
                 const online = getOnlineMusicState();
@@ -502,6 +512,7 @@ function setupEventListeners() {
                 return;
             }
 	                if (state.currentPlaybackSource === 'online-music') return;
+	                saveLocalPlaybackPosition();
 	                state.isPlaying = false;
 	                logPlaybackState('pause', 'Local playback entered paused state', {
 	                    trackId: sanitizeText(state.currentTrackId || '')
@@ -529,6 +540,10 @@ function setupEventListeners() {
         if (isOnlineMusicDirectAudioActive()) clearOnlineMusicDirectAudioStallTimer();
         setVideoSpinner(false);
     }));
+    els.audio.addEventListener('seeked', () => {
+        if (els.audio.paused) saveLocalPlaybackPosition();
+        updateProgress();
+    });
     els.audio.addEventListener('progress', () => {
         if (isOnlineMusicDirectAudioActive()) clearOnlineMusicDirectAudioStallTimer();
         updateVideoBufferBar();
@@ -654,6 +669,9 @@ function setupEventListeners() {
         videoUrlSaveBtn.addEventListener('click', () => saveCurrentVideoUrl());
     }
     if (videoUrlInput) {
+        videoUrlInput.addEventListener('input', () => {
+            if (videoUrlSaveBtn) videoUrlSaveBtn.disabled = true;
+        });
         videoUrlInput.addEventListener('keydown', (e) => {
             if (e.key !== 'Enter') return;
             e.preventDefault();
@@ -706,6 +724,7 @@ function setupEventListeners() {
         });
     }
     if (onlineMusicPlaylistUrlInput) {
+        onlineMusicPlaylistUrlInput.addEventListener('input', () => updatePlaylistImportFeedback(''));
         onlineMusicPlaylistUrlInput.addEventListener('keydown', (e) => {
             if (e.key !== 'Enter') return;
             e.preventDefault();
@@ -1241,25 +1260,25 @@ function setupEventListeners() {
 	                persistSessionSnapshot({ reason: 'pagehide' });
 	                markSessionRuntimeInactive('pagehide');
 	            });
+	            const pauseWhenHidden = () => {
+                    if (!getAppSettings().playback.pauseWhenHidden) return;
+                    pauseNexPlayForOnlineVideo();
+                    window.pauseOnlineVideo?.();
+                };
+                window.addEventListener('nexplay-window-hidden', pauseWhenHidden);
 	            document.addEventListener('visibilitychange', () => {
 	                updatePlayIcons();
 	                if (document.visibilityState === 'hidden') {
-	                    if (getAppSettings().playback.pauseWhenHidden && state.isPlaying && !aud.paused) {
-	                        visibilityPauseTriggered = true;
-	                        aud.pause();
-	                    }
+	                    pauseWhenHidden();
             if (shouldBypassStorageWriteForPrivateSession()) {
                 return;
             }
 	                    persistSessionSnapshot({ reason: 'visibility-hidden', throttleMs: 1500 });
 	                    captureOnlineMusicProgress({ forcePersist: true });
-	                    const track = getCurrentTrack();
-	                    if (!track) return;
-	                    persistTrackResumeEntry(track, Math.max(0, Number(aud.currentTime || 0)), Math.max(0, Number(aud.duration || track.duration || 0)));
+	                    saveLocalPlaybackPosition();
 	                    persistExtendedStores();
             return;
         }
-        visibilityPauseTriggered = false;
     });
 	        }
 

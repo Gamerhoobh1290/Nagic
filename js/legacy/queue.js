@@ -1163,10 +1163,12 @@ function refreshQueueSnapshotPicker() {
     if (!picker) return;
     const snapshots = sanitizeQueueSnapshots(state.queueSnapshots);
     state.queueSnapshots = snapshots;
-    const opts = ['<option value="">Load snapshot...</option>'].concat(
+    const selected = picker.value;
+    const opts = ['<option value="">Select snapshot...</option>'].concat(
         snapshots.map((item) => `<option value="${item.id}">${escapeHtml(item.name)} (${new Date(item.createdAt).toLocaleDateString()})</option>`)
     );
     picker.innerHTML = opts.join('');
+    if (snapshots.some((item) => item.id === selected)) picker.value = selected;
 }
 
 async function saveQueueSnapshotPrompt() {
@@ -1269,7 +1271,7 @@ function applyQueueSnapshot(snapshot) {
     } else if (typeof snapshot.currentTrackId === 'string' && snapshot.currentTrackId) {
         resumeTrackId = snapshot.currentTrackId;
     }
-    if (resumeTrackId) {
+    if (queueList.length && resumeTrackId) {
         const id = resumeTrackId;
         if (state.tracks.find((t) => t.id === id)) loadTrack(id, true);
     }
@@ -1324,12 +1326,19 @@ function renderCurrentBookmarkList() {
 
 async function addCurrentBookmarkPrompt() {
     if (!isFeatureEnabled(FEATURE_REGISTRY.core_chapter_bookmarks)) return;
-    const track = getCurrentTrack();
+    const track = getActivePlaybackTrack();
     if (!track) {
         showToast('No active track for bookmark.', 'info');
         return;
     }
-    const time = Math.max(0, Number(els.audio.currentTime || 0));
+    const online = isOnlineMusicPlaybackActive() ? getOnlineMusicState() : null;
+    if (!online && !localMediaMatchesTrack(track)) {
+        showToast('Wait for the track to finish loading before adding a bookmark.', 'info');
+        return;
+    }
+    const duration = online ? Number(online.duration || track.duration || 0) : getMediaDurationSafe(els.audio, track.duration);
+    const position = online ? Number(online.currentTime || 0) : getMediaCurrentTimeSafe(els.audio);
+    const time = Math.max(0, duration > 0 ? Math.min(position, duration) : position);
     const label = await openTextPromptModal({
         title: 'Add bookmark',
         label: 'Bookmark label',
@@ -1360,14 +1369,13 @@ function jumpToBookmark(trackId, bookmarkId) {
     if (!isFeatureEnabled(FEATURE_REGISTRY.core_chapter_bookmarks)) return;
     const bookmark = findBookmark(trackId, bookmarkId);
     if (!bookmark) return;
-    const seekTo = () => {
+    const track = getActivePlaybackTrack();
+    if (track?.id === trackId && isOnlineMusicPlaybackActive()) {
+        seekOnlineMusicTo(bookmark.time, { forcePersist: true }).catch(() => {});
+    } else if (track?.id === trackId && localMediaMatchesTrack(track)) {
         safeSeekMedia(els.audio, bookmark.time);
-    };
-    if (state.currentTrackId === trackId) {
-        seekTo();
     } else {
-        loadTrack(trackId, true);
-        setTimeout(seekTo, 250);
+        loadTrack(trackId, true, null, { startTime: bookmark.time });
     }
     showToast(`Jumped to ${formatTime(bookmark.time)}.`, 'info');
 }

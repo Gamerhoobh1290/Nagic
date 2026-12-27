@@ -747,8 +747,9 @@ function getFilteredTracks() {
     // correctly when navigating away from Tags.
     // Apply search filter across title and artist
     if (state.searchQuery) {
-        const q = state.searchQuery.toLowerCase();
-        list = list.filter(t => (t.title && t.title.toLowerCase().includes(q)) || (t.artist && t.artist.toLowerCase().includes(q)));
+        const normalizeSearch = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        const q = normalizeSearch(state.searchQuery);
+        list = list.filter(t => normalizeSearch(t.title).includes(q) || normalizeSearch(t.artist).includes(q));
     }
     list = filterOnlineTracksForLibraryBrowse(list);
     return list;
@@ -822,6 +823,8 @@ function refreshLiveViews() {
         liveViewsRafId = 0;
         if (state.activeTab === 'stats') renderStats();
         if (state.activeTab === 'top') renderTracks({ preserveScroll: true });
+        if (state.activeTab === 'history') renderHistory();
+        if (state.activeTab === 'smart') renderSmart();
         if (state.activeTab === 'playlists') renderPlaylists();
     });
 }
@@ -868,11 +871,17 @@ function updateMediaPositionState(force = false) {
         if (!force && now - lastMediaPositionStateTs < 1000) return;
         const online = getOnlineMusicState();
         const isOnline = isOnlineMusicPlaybackActive();
-        const duration = isOnline ? Number(online.duration || getOnlineMusicCurrentTrack()?.duration || 0) : Number(els.audio.duration || 0);
-        const position = isOnline ? Number(online.currentTime || 0) : Number(els.audio.currentTime || 0);
+        const hasLocalMedia = !isOnline && localMediaMatchesTrack(getCurrentTrack());
+        const duration = isOnline ? Number(online.duration || getOnlineMusicCurrentTrack()?.duration || 0) : (hasLocalMedia ? Number(els.audio.duration || 0) : 0);
+        const position = isOnline ? Number(online.currentTime || 0) : (hasLocalMedia ? Number(els.audio.currentTime || 0) : 0);
+        navigator.mediaSession.playbackState = state.isPlaying ? 'playing' : (state.currentTrackId ? 'paused' : 'none');
+        if (!(duration > 0) || !Number.isFinite(duration)) {
+            navigator.mediaSession.setPositionState();
+            return;
+        }
         navigator.mediaSession.setPositionState({
-            duration: Math.max(0, duration || 0),
-            position: Math.max(0, position || 0),
+            duration,
+            position: Math.min(duration, Math.max(0, position || 0)),
             playbackRate: state.playbackSpeed || els.audio.playbackRate || 1
         });
         lastMediaPositionStateTs = now;

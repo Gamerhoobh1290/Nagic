@@ -1,6 +1,13 @@
 /* Legacy online music import, provider, and persistence logic.
  * Extracted from NexPlay.html without behavior changes. New code should use js/core, js/ui, and js/features modules. */
 
+function updatePlaylistImportFeedback(message, tone = 'info') {
+    const feedback = document.getElementById('online-music-playlist-feedback');
+    if (!feedback) return;
+    feedback.textContent = message;
+    feedback.className = 'text-xs ' + (['error', 'warn'].includes(tone) ? 'text-red-300' : 'text-gray-400');
+}
+
 /**
  * Import a YouTube / YouTube Music playlist: loads tracks via the Data API, saves each as an
  * online library entry, and creates a NexPlay playlist containing those tracks.
@@ -11,14 +18,14 @@ async function importYouTubeMusicPlaylistFromInput(rawInput = '', options = {}) 
     const playlistId = extractYouTubePlaylistIdFromUrl(rawInput);
     if (!playlistId) {
         showToast('Paste a YouTube or YouTube Music playlist link, or a playlist ID.', 'error');
-        updateOnlineMusicFeedback('Could not read a playlist ID. Use a link with ?list=... or music.youtube.com/playlist?list=...', 'warn');
+        updatePlaylistImportFeedback('Could not read a playlist ID. Use a link with ?list=... or music.youtube.com/playlist?list=...', 'warn');
         return null;
     }
     syncConfiguredOnlineMusicApiKey();
     const apiKey = sanitizeText(syncConfiguredOnlineMusicApiKey() || YOUTUBE_DATA_API_KEY);
     if (!apiKey) {
         showToast('Add a YouTube Data API v3 key in Settings to import playlists.', 'error');
-        updateOnlineMusicFeedback('Playlist import needs a YouTube API key (Feature Settings).', 'error');
+        updatePlaylistImportFeedback('Playlist import needs a YouTube API key (Feature Settings).', 'error');
         return null;
     }
     onlineMusicPlaylistImportBusy = true;
@@ -28,7 +35,7 @@ async function importYouTubeMusicPlaylistFromInput(rawInput = '', options = {}) 
         importBtn.dataset.prevLabel = importBtn.textContent || '';
         importBtn.textContent = 'Importing…';
     }
-    updateOnlineMusicFeedback('Loading playlist from YouTube...', 'info');
+    updatePlaylistImportFeedback('Loading playlist from YouTube...', 'info');
     let playlistTitle = 'YouTube playlist';
     try {
         const details = await fetchOnlineMusicPlaylistsByIds([playlistId]);
@@ -40,7 +47,7 @@ async function importYouTubeMusicPlaylistFromInput(rawInput = '', options = {}) 
             importBtn.disabled = false;
             if (importBtn.dataset.prevLabel) importBtn.textContent = importBtn.dataset.prevLabel;
         }
-        updateOnlineMusicFeedback(error?.message || 'Could not read that playlist.', 'error');
+        updatePlaylistImportFeedback(error?.message || 'Could not read that playlist.', 'error');
         showToast(error?.message || 'Playlist lookup failed.', 'error');
         return null;
     }
@@ -59,7 +66,7 @@ async function importYouTubeMusicPlaylistFromInput(rawInput = '', options = {}) 
             importBtn.disabled = false;
             if (importBtn.dataset.prevLabel) importBtn.textContent = importBtn.dataset.prevLabel;
         }
-        updateOnlineMusicFeedback(error?.message || 'Could not load playlist tracks.', 'error');
+        updatePlaylistImportFeedback(error?.message || 'Could not load playlist tracks.', 'error');
         showToast(error?.message || 'Failed to load playlist.', 'error');
         return null;
     }
@@ -70,7 +77,7 @@ async function importYouTubeMusicPlaylistFromInput(rawInput = '', options = {}) 
             importBtn.disabled = false;
             if (importBtn.dataset.prevLabel) importBtn.textContent = importBtn.dataset.prevLabel;
         }
-        updateOnlineMusicFeedback('No playable tracks were found in that playlist.', 'warn');
+        updatePlaylistImportFeedback('No playable tracks were found in that playlist.', 'warn');
         showToast('No tracks were imported.', 'info');
         return null;
     }
@@ -97,7 +104,7 @@ async function importYouTubeMusicPlaylistFromInput(rawInput = '', options = {}) 
     const missingNote = Number(resolution?.missingTrackCount || 0) > 0
         ? ` (${resolution.missingTrackCount} entries skipped or unavailable.)`
         : '';
-    updateOnlineMusicFeedback(`Imported ${importedIds.length} track(s) from "${safeName}" into your library and playlists.${missingNote}`, 'success');
+    updatePlaylistImportFeedback(`Imported ${importedIds.length} track(s) from "${safeName}" into your library and playlists.${missingNote}`, 'success');
     showToast(`Imported playlist: ${safeName}`, 'success');
     onlineMusicPlaylistImportBusy = false;
     if (importBtn) {
@@ -308,7 +315,8 @@ function syncOnlineMusicPlayerCard(options = {}) {
     }
     if (status) {
         let nextStatus = 'Play a result here, then use the shared NexPlay transport below.';
-        if (current && online.pendingTrackId && online.pendingTrackId === current.id) nextStatus = 'Downloading MP3 copy in the desktop queue.';
+        if (current && state.currentPlaybackSource !== 'online-music') nextStatus = 'Last online track. Press Play to switch back.';
+        else if (current && online.pendingTrackId && online.pendingTrackId === current.id) nextStatus = 'Downloading MP3 copy in the desktop queue.';
         else if (current && isConnecting) nextStatus = 'Connecting the hidden YouTube player...';
         else if (current && online.isPlaying) nextStatus = isSaved ? 'Streaming through the shared NexPlay player.' : 'Streaming search result through the shared NexPlay player.';
         else if (current) nextStatus = isSaved ? 'Saved streaming track ready in the shared player.' : 'Search result ready in the shared player.';
@@ -354,24 +362,36 @@ function captureOnlineMusicProgress(options = {}) {
         return;
     }
     const current = getOnlineMusicCurrentTrack();
-    if (!current || shouldIgnoreOnlineMusicTransport(current)) {
+    if (!current || state.currentPlaybackSource !== 'online-music') {
         return;
     }
     const isPrivatePlayback = isPrivateOnlineMusicPlaybackContext(online.playbackContext) || isPrivateSessionTrackRecord(current);
-    if (isOnlineMusicDirectAudioActive() && els.audio) {
-        const nextTime = getMediaCurrentTimeSafe(els.audio);
-        if (Number.isFinite(nextTime) && nextTime >= 0) online.currentTime = nextTime;
+    let nextTime = null;
+    if (isOnlineMusicDirectAudioActive({ trackId: current.id }) && els.audio) {
+        if (els.audio.readyState < 1 || els.audio.currentSrc !== els.audio.src) return;
+        nextTime = getMediaCurrentTimeSafe(els.audio);
         const nextDuration = getMediaDurationSafe(els.audio, Number(current?.duration || online.duration || 0));
         if (Number.isFinite(nextDuration) && nextDuration > 0) online.duration = nextDuration;
-    } else if (onlineMusicPlayer && onlineMusicPlayerReady) {
+    } else if (onlineMusicPlayer && onlineMusicPlayerReady
+        && isOnlineMusicTransportOwner('iframe', { sessionId: online.sessionId, trackId: current.id })
+        && !shouldIgnoreOnlineMusicTransport(current)) {
         try {
-            const nextTime = Number(onlineMusicPlayer.getCurrentTime?.() || 0);
-            if (Number.isFinite(nextTime) && nextTime >= 0) online.currentTime = nextTime;
+            nextTime = Number(onlineMusicPlayer.getCurrentTime?.());
         } catch (_) {}
         try {
             const nextDuration = Number(onlineMusicPlayer.getDuration?.() || 0);
-            if (Number.isFinite(nextDuration) && nextDuration >= 0) online.duration = nextDuration;
+            if (Number.isFinite(nextDuration) && nextDuration > 0) online.duration = nextDuration;
         } catch (_) {}
+    }
+    if (onlineMusicPlaybackSeek?.sessionId !== online.sessionId || onlineMusicPlaybackSeek?.trackId !== online.currentTrackId) {
+        onlineMusicPlaybackSeek = null;
+    }
+    if (Number.isFinite(nextTime) && nextTime >= 0) {
+        const seek = onlineMusicPlaybackSeek;
+        if (!seek || Math.abs(nextTime - seek.target) < 1.5 || (online.isPlaying && Date.now() >= seek.acceptProgressAfter)) {
+            online.currentTime = nextTime;
+            onlineMusicPlaybackSeek = null;
+        }
     }
     if (current) {
         const nextTrack = {
@@ -400,6 +420,17 @@ function captureOnlineMusicProgress(options = {}) {
         lastOnlineMusicPersistTs = now;
         persistOnlineMusicState();
     }
+}
+
+let onlineMusicPlaybackSeek = null;
+
+function setOnlineMusicPlaybackSeek(online, target) {
+    onlineMusicPlaybackSeek = {
+        sessionId: online.sessionId,
+        trackId: online.currentTrackId,
+        target,
+        acceptProgressAfter: Date.now() + 1500
+    };
 }
 
 function startOnlineMusicProgressTimer() {
@@ -858,6 +889,40 @@ async function retryOnlineMusicPlaybackAfterPlayerError(track = null, options = 
 	            showInternalNotice('Online playback failed, using safe recovery.', 'warn');
 	        }
 
+function recordOnlineMusicPlaybackStart() {
+    const online = getOnlineMusicState();
+    const current = getOnlineMusicCurrentTrack();
+    if (!current || isMusicGamePreviewActive()) return;
+    const isPrivatePlayback = isPrivateOnlineMusicPlaybackContext(online.playbackContext) || isPrivateSessionTrackRecord(current);
+    const suppressMetrics = shouldSuppressMusicGameMetrics();
+    const saved = isPrivatePlayback ? null : getSavedOnlineTrack(current.id);
+    const target = {
+        ...(saved || {}),
+        ...current,
+        duration: Math.max(Number(current.duration) || 0, Number(online.duration) || 0),
+        resumePosition: 0,
+        resumeUpdatedAt: 0
+    };
+    if (!isPrivatePlayback && !suppressMetrics) {
+        const now = Date.now();
+        if (now - (target.lastPlayedAt || 0) > 5000) target.playCount = (target.playCount || 0) + 1;
+        target.lastPlayedAt = now;
+    }
+    online.currentTrack = { ...target };
+    state.currentTrackId = target.id;
+    const libraryTrack = (!isPrivatePlayback && (online.playbackContext === 'library' || !!saved))
+        ? syncOnlineTrackIntoMainLibrary(target, { allowInsert: true })
+        : null;
+    state.currentTrack = { ...(libraryTrack || target) };
+    syncUnifiedAudioQueueCurrentTrack(state.currentTrack, {
+        replaceDeck: !getUnifiedAudioQueueState().entries.length,
+        queueSource: getUnifiedAudioQueueState().queueSource || 'auto',
+        isShuffle: getUnifiedAudioQueueState().isShuffle,
+        refresh: false
+    });
+    if (libraryTrack && !suppressMetrics) recordPlaybackHistory(libraryTrack);
+}
+
 function handleOnlineMusicPlayerStateChange(event) {
     const online = getOnlineMusicState();
     const YTState = window.YT?.PlayerState || {};
@@ -912,6 +977,11 @@ function handleOnlineMusicPlayerStateChange(event) {
         return;
     }
 	            if (event?.data === YTState.PLAYING) {
+        if (getOnlineMusicPlaybackRecoveryGuard(current)?.userPauseRequested) {
+            safeCall(() => (event?.target || onlineMusicPlayer)?.pauseVideo?.());
+            return;
+        }
+        window.pauseOnlineVideo?.();
 	                clearOnlineMusicConnectTimeout();
 	                stopLocalMediaTransport();
 	                state.currentPlaybackSource = 'online-music';
@@ -924,45 +994,7 @@ function handleOnlineMusicPlayerStateChange(event) {
             sessionId: online.sessionId,
             videoId: current?.videoId || online.expectedVideoId || ''
         });
-        const suppressMusicGameMetrics = shouldSuppressMusicGameMetrics();
-        if (current) {
-            const now = Date.now();
-            const saved = isPrivatePlayback ? null : getSavedOnlineTrack(current.id);
-            const target = {
-                ...(saved || {}),
-                ...current,
-                duration: Math.max(Number(current.duration) || 0, Number(online.duration) || 0),
-                resumePosition: 0,
-                resumeUpdatedAt: 0
-            };
-            if (!isPrivatePlayback && !suppressMusicGameMetrics && now - (target.lastPlayedAt || 0) > 5000) {
-                target.playCount = (target.playCount || 0) + 1;
-            }
-            if (!isPrivatePlayback && !suppressMusicGameMetrics) {
-                target.lastPlayedAt = now;
-            }
-            online.currentTrack = { ...target };
-            if (!isolatePreviewUi) {
-                state.currentTrackId = target.id;
-                const persistedTrack = (!isPrivatePlayback && ((online.playbackContext === 'library') || !!saved))
-                    ? syncOnlineTrackIntoMainLibrary(target, { allowInsert: true })
-                    : null;
-                state.currentTrack = persistedTrack ? { ...persistedTrack } : { ...target };
-                syncUnifiedAudioQueueCurrentTrack(state.currentTrack || persistedTrack || target, {
-                    replaceDeck: !getUnifiedAudioQueueState().entries.length,
-                    queueSource: getUnifiedAudioQueueState().queueSource || 'auto',
-                    isShuffle: getUnifiedAudioQueueState().isShuffle,
-                    refresh: false
-                });
-                if (persistedTrack && !suppressMusicGameMetrics) {
-                    const historyIndex = state.playHistory.indexOf(target.id);
-                    if (historyIndex !== -1) state.playHistory.splice(historyIndex, 1);
-                    state.playHistory.unshift(target.id);
-                    enforceHistoryRetentionLimit();
-                    refreshLiveViews();
-                }
-            }
-        }
+        recordOnlineMusicPlaybackStart();
 	                startOnlineMusicProgressTimer();
 	                logPlaybackState('play', 'Online playback entered playing state', {
 	                    trackId: sanitizeText(current?.id || online.currentTrackId || '')
@@ -1519,9 +1551,38 @@ async function resolvePlayableOnlineMusicTrack(track, options = {}) {
     getOnlineMusicPlaybackRecoveryGuard(track, playbackIntent);
     const attempt = beginOnlineMusicPlaybackAttempt(track.id);
     clearOnlineMusicConnectTimeout();
-    if (shouldAutoplay && !isolatePreviewUi) {
-        silenceActivePlaybackForOnlineSwitch(track, { autoplay: true, attempt, playbackIntent });
-        updateOnlineMusicFeedback(`Connecting "${sanitizeText(track.title || 'track')}"...`, 'info');
+    const selectedDuration = Math.max(0, Number(track.duration) || 0);
+    const introSkip = clampNumber(getAppSettings().playback.skipIntroSeconds, 0, 120, 0);
+    const requestedTime = Math.max(0, Number(options.startTime) || 0);
+    const initialTime = requestedTime || (!options.exactStartTime && !shouldSuppressMusicGameMetrics()
+        && introSkip > 0 && (!selectedDuration || selectedDuration > introSkip + 1) ? introSkip : 0);
+    if (!isolatePreviewUi) {
+        if (shouldAutoplay) window.pauseOnlineVideo?.();
+        silenceActivePlaybackForOnlineSwitch(track, { autoplay: shouldAutoplay, attempt, playbackIntent });
+        const prevTrackId = state.currentTrackId;
+        online.currentTrackId = track.id;
+        online.currentTrack = track;
+        online.playbackContext = playbackContext;
+        online.queueContextView = queueContextView;
+        online.queueContextKey = queueContextKey;
+        online.currentTime = initialTime;
+        online.duration = selectedDuration;
+        onlineMusicPlaybackSeek = null;
+        state.currentTrackId = track.id;
+        state.currentTrack = track;
+        if (document.pictureInPictureElement === els.audio) document.exitPictureInPicture?.().catch(() => {});
+        applyNowPlayingMetadata(track);
+        updateTrackUI(track);
+        syncModesWithCurrentTrack();
+        ensureActiveTrackHighlight(prevTrackId, track.id);
+        updateProgress();
+        syncOnlineMusicPlayerCard();
+        // Reopen the paused game's previous stream only on explicit Play.
+        if (!shouldAutoplay && options.restorePausedSelection) {
+            clearOnlineMusicTransportOwner({ force: true });
+            return true;
+        }
+        if (shouldAutoplay) updateOnlineMusicFeedback(`Connecting "${sanitizeText(track.title || 'track')}"...`, 'info');
     }
     const shouldForceResolution = !!options.forcePlaybackResolution
         || (!!track.videoId && failedVideoIds.includes(sanitizeText(track.videoId || '')));
@@ -1571,10 +1632,10 @@ async function resolvePlayableOnlineMusicTrack(track, options = {}) {
 	                    error: sanitizeText(error?.message || '')
 	                });
         clearOnlineMusicConnectingAttempt({ trackId: track.id, attempt });
-        if (shouldAutoplay && !isolatePreviewUi) {
+        if (!isolatePreviewUi) {
             clearOnlineMusicConnectTimeout();
             deactivateOnlineMusicTransport({
-                nextPlaybackSource: 'local',
+                nextPlaybackSource: 'online-music',
                 stopPlayer: false,
                 resetTime: false
             });
@@ -1632,8 +1693,12 @@ async function resolvePlayableOnlineMusicTrack(track, options = {}) {
     } else {
         clearOnlineMusicConnectingAttempt({ trackId: resolved.id, attempt });
     }
-    online.currentTime = Math.max(0, Number(options.startTime) || 0);
     online.duration = Math.max(0, Number(libraryTrack?.duration || resolved.duration) || 0);
+    const selectedTime = isolatePreviewUi ? initialTime : online.currentTime;
+    online.currentTime = online.duration > 0
+        ? Math.min(selectedTime, Math.max(0, online.duration - 0.25))
+        : selectedTime;
+    setOnlineMusicPlaybackSeek(online, online.currentTime);
     clearOnlineMusicConnectTimeout();
     if (!isolatePreviewUi) {
         applyNowPlayingMetadata(libraryTrack || resolved);
@@ -1683,7 +1748,7 @@ async function resolvePlayableOnlineMusicTrack(track, options = {}) {
         if (isOnlineMusicPlaybackAttemptStale(attempt) || !isPlaybackIntentActive(playbackIntent)) return true;
         if (directStarted) return true;
         deactivateOnlineMusicTransport({
-            nextPlaybackSource: 'local',
+            nextPlaybackSource: 'online-music',
             stopPlayer: false,
             resetTime: false
         });
@@ -1719,7 +1784,7 @@ async function resolvePlayableOnlineMusicTrack(track, options = {}) {
 	                    trackId: sanitizeText(resolved.id || ''),
 	                    error: sanitizeText(error?.message || '')
 	                });
-        const directStarted = await startOnlineMusicDirectAudioFallback(resolved, {
+        const directStarted = shouldAutoplay && await startOnlineMusicDirectAudioFallback(resolved, {
             sessionId,
             startTime: Math.max(0, Number(online.currentTime || 0) || 0),
             attempt,
@@ -1730,7 +1795,7 @@ async function resolvePlayableOnlineMusicTrack(track, options = {}) {
             return true;
         }
 	                deactivateOnlineMusicTransport({
-            nextPlaybackSource: 'local',
+            nextPlaybackSource: 'online-music',
             stopPlayer: false,
             resetTime: false
         });
@@ -1755,7 +1820,7 @@ async function resolvePlayableOnlineMusicTrack(track, options = {}) {
 	                logError('online-player-unavailable', 'Online player was unavailable after initialization', {
 	                    trackId: sanitizeText(resolved.id || '')
 	                });
-        const directStarted = await startOnlineMusicDirectAudioFallback(resolved, {
+        const directStarted = shouldAutoplay && await startOnlineMusicDirectAudioFallback(resolved, {
             sessionId,
             startTime: Math.max(0, Number(online.currentTime || 0) || 0),
             attempt,
@@ -1766,7 +1831,7 @@ async function resolvePlayableOnlineMusicTrack(track, options = {}) {
             return true;
         }
 	                deactivateOnlineMusicTransport({
-            nextPlaybackSource: 'local',
+            nextPlaybackSource: 'online-music',
             stopPlayer: false,
             resetTime: false
         });
@@ -1826,7 +1891,7 @@ async function resolvePlayableOnlineMusicTrack(track, options = {}) {
         if (isOnlineMusicPlaybackAttemptStale(attempt) || !isPlaybackIntentActive(playbackIntent)) return true;
         if (directStarted) return true;
         deactivateOnlineMusicTransport({
-            nextPlaybackSource: 'local',
+            nextPlaybackSource: 'online-music',
             stopPlayer: false,
             resetTime: false
         });
@@ -1855,6 +1920,31 @@ async function resolvePlayableOnlineMusicTrack(track, options = {}) {
 	            return true;
 	        }
 
+function pauseOnlineMusicTransport() {
+    const online = getOnlineMusicState();
+    const current = getOnlineMusicCurrentTrack();
+    markOnlineMusicUserPauseRequested(current);
+    clearOnlineMusicAdvanceAfterFailureTimer();
+    if (online.connectingTrackId || getOnlineMusicPlaybackRecoveryGuard(current)?.retryPending
+        || (isOnlineMusicTransportOwner('direct', { sessionId: online.sessionId, trackId: online.currentTrackId })
+            && !isOnlineMusicDirectAudioActive())) {
+        beginPlaybackIntent(online.currentTrackId, 'online-music');
+        deactivateOnlineMusicTransport({ nextPlaybackSource: 'online-music', stopPlayer: true, resetTime: false });
+    } else {
+        safePauseMedia(els.audio);
+        safeCall(() => onlineMusicPlayer?.pauseVideo?.());
+        clearOnlineMusicConnectTimeout();
+        stopOnlineMusicProgressTimer();
+        online.isPlaying = false;
+        state.isPlaying = false;
+        captureOnlineMusicProgress({ forcePersist: true });
+    }
+    updatePlayIcons();
+    refreshPlayingIndicators();
+    syncOnlineMusicPlayerCard();
+    syncOnlineMusicResultRows();
+}
+
 	        async function toggleOnlineMusicPlayback() {
 	            const online = getOnlineMusicState();
 	            const current = getOnlineMusicCurrentTrack();
@@ -1862,6 +1952,10 @@ async function resolvePlayableOnlineMusicTrack(track, options = {}) {
 	                trackId: sanitizeText(current?.id || ''),
 	                isPlaying: !!online.isPlaying
 	            });
+    if (online.connectingTrackId && state.currentPlaybackSource === 'online-music') {
+        pauseOnlineMusicTransport();
+        return;
+    }
     if (!current) {
 	                const first = (online.searchResults || [])[0];
         if (first) {
@@ -1886,9 +1980,17 @@ async function resolvePlayableOnlineMusicTrack(track, options = {}) {
             stopOnlineMusicProgressTimer();
             logAction('online-toggle-pause', 'Online direct audio pause requested');
         } else {
-            handoffToOnlinePlayback({ resetLocalTime: false });
-            onlineMusicDirectAudioMode.active = true;
-            const started = await safePlayMedia(els.audio, { waitForReady: false, timeoutMs: 4000, force: true });
+            window.pauseOnlineVideo?.();
+            const playbackIntent = getActivePlaybackIntent();
+            const started = await safePlayMedia(els.audio, {
+                waitForReady: false,
+                timeoutMs: 4000,
+                force: true,
+                playbackIntent,
+                expectedTrackId: current.id,
+                expectedPlaybackSource: 'online-music',
+                expectedMediaSource: onlineMusicDirectAudioMode.streamUrl
+            });
             if (started) {
                 online.isPlaying = true;
                 state.isPlaying = true;
@@ -1901,7 +2003,10 @@ async function resolvePlayableOnlineMusicTrack(track, options = {}) {
         syncOnlineMusicResultRows();
         return;
     }
-    if (current.playableInEmbed === false) {
+    const sessionId = online.sessionId;
+    const playbackIntent = getActivePlaybackIntent();
+    if (current.playableInEmbed === false || !isOnlineMusicTransportOwner('iframe', { sessionId, trackId: current.id })
+        || getFailedOnlineMusicTrackRecord(current.id)) {
         await playOnlineMusicTrack(current.id, {
             autoplay: true,
             startTime: online.currentTime || 0,
@@ -1922,6 +2027,7 @@ async function resolvePlayableOnlineMusicTrack(track, options = {}) {
 	                syncOnlineMusicPlayerCard();
 	                return;
 	            }
+	            if (!isPlaybackIntentActive(playbackIntent) || getOnlineMusicState().sessionId !== sessionId) return;
 	            if (!player) {
 	                logError('online-toggle-player-null', 'Online player was unavailable for toggle');
 	                updateOnlineMusicFeedback('Online player is not ready yet.', 'warn');
@@ -1942,12 +2048,16 @@ async function resolvePlayableOnlineMusicTrack(track, options = {}) {
         return;
     }
 	            if (online.isPlaying) {
-	                markOnlineMusicUserPauseRequested(current);
-	                safeCall(() => player.pauseVideo?.());
+	                pauseOnlineMusicTransport();
 	                logAction('online-toggle-pause', 'Online playback pause requested');
 	            } else {
+	                window.pauseOnlineVideo?.();
 	                markOnlineMusicUserResumeRequested(current);
-	                handoffToOnlinePlayback({ resetLocalTime: false });
+	                if (onlineMusicPlaybackSeek?.sessionId === sessionId) {
+	                    const target = onlineMusicPlaybackSeek.target;
+	                    setOnlineMusicPlaybackSeek(online, target);
+	                    safeCall(() => player.seekTo(target, true));
+	                }
 	                safeCall(() => player.playVideo?.());
 	                logAction('online-toggle-play', 'Online playback play requested');
 	            }
@@ -1957,9 +2067,11 @@ async function seekOnlineMusicTo(seconds, options = {}) {
     const opts = { forcePersist: false, ...options };
     const online = getOnlineMusicState();
     if (!online.currentTrackId) return;
+    if (state.currentPlaybackSource !== 'online-music') return;
     const duration = Math.max(0, Number(online.duration || getOnlineMusicCurrentTrack()?.duration || 0));
     const target = Math.max(0, Math.min(duration || Math.max(0, Number(seconds) || 0), Number(seconds) || 0));
     online.currentTime = target;
+    setOnlineMusicPlaybackSeek(online, target);
     const current = getOnlineMusicCurrentTrack();
     if (current) {
         online.currentTrack = { ...current, duration: Math.max(Number(current.duration) || 0, duration || 0), resumePosition: 0, resumeUpdatedAt: 0 };
@@ -1971,8 +2083,21 @@ async function seekOnlineMusicTo(seconds, options = {}) {
         window.setTimeout(() => captureOnlineMusicProgress({ forcePersist: true }), 120);
         return target;
     }
-    const player = (onlineMusicPlayer && onlineMusicPlayerReady) ? onlineMusicPlayer : await ensureOnlineMusicPlayer(getOnlineMusicCurrentTrack()?.videoId || '');
-    try { player.seekTo(target, true); } catch (_) {}
+    const player = onlineMusicPlayer;
+    if (player && onlineMusicPlayerReady && current?.videoId
+        && isOnlineMusicTransportOwner('iframe', { sessionId: online.sessionId, trackId: current.id })) {
+        try {
+            const playerState = player.getPlayerState?.();
+            const playing = online.isPlaying || playerState === window.YT?.PlayerState?.PLAYING;
+            if (playing || playerState === window.YT?.PlayerState?.PAUSED) {
+                if (!playing) markOnlineMusicUserPauseRequested(current);
+                player.seekTo(target, true);
+            } else if (!online.connectingTrackId) {
+                markOnlineMusicUserPauseRequested(current);
+                player.cueVideoById({ videoId: current.videoId, startSeconds: target });
+            }
+        } catch (_) {}
+    }
     if (opts.forcePersist) {
         window.setTimeout(() => captureOnlineMusicProgress({ forcePersist: true }), 120);
     }
@@ -1982,6 +2107,8 @@ async function seekOnlineMusicTo(seconds, options = {}) {
 function scheduleOnlineMusicSeek(seconds, options = {}) {
     const opts = { flush: false, forcePersist: false, ...options };
     const target = Math.max(0, Number(seconds) || 0);
+    const trackId = getOnlineMusicState().currentTrackId;
+    const playbackIntent = getActivePlaybackIntent();
     onlineMusicPendingSeekValue = target;
     const commit = () => {
         const next = onlineMusicPendingSeekValue;
@@ -1990,7 +2117,9 @@ function scheduleOnlineMusicSeek(seconds, options = {}) {
             clearTimeout(onlineMusicSeekCommitTimer);
             onlineMusicSeekCommitTimer = null;
         }
-        seekOnlineMusicTo(next, { forcePersist: opts.forcePersist }).catch(() => {});
+        if (isPlaybackIntentActive(playbackIntent) && getOnlineMusicState().currentTrackId === trackId) {
+            seekOnlineMusicTo(next, { forcePersist: opts.forcePersist }).catch(() => {});
+        }
     };
     if (opts.flush) {
         commit();
