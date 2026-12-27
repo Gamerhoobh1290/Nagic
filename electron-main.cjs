@@ -14,6 +14,16 @@ const {
 } = require('./nexplay-next/legacy-online-music-helpers.cjs');
 const APP_PACKAGE_METADATA = require('./package.json');
 
+app.setName?.('Nagic');
+// Existing installs store both the local media index and Chromium's site data here.
+// Respect explicit profile overrides and let fresh installs use the Nagic folder.
+if (app.setPath && !app.commandLine.hasSwitch('user-data-dir')) {
+  const previousProfile = path.join(app.getPath('appData'), 'nexplay-next');
+  if (fs.existsSync(path.join(previousProfile, 'Local Storage'))) {
+    app.setPath('userData', previousProfile);
+    app.setPath('sessionData', previousProfile);
+  }
+}
 const HOST = 'localhost';
 const FIXED_PORT = 5000;
 const APP_ROOT = __dirname;
@@ -190,7 +200,7 @@ function getDesktopSecurityHeaders(filePath = '') {
   const headers = {
     'X-Content-Type-Options': 'nosniff',
     // YouTube iframe clients require an HTTP Referer (or equivalent client
-    // identity). Send only NexPlay's local origin on cross-origin requests.
+    // identity). Send only Nagic's local origin on cross-origin requests.
     'Referrer-Policy': 'strict-origin-when-cross-origin'
   };
   if (path.extname(String(filePath || '')).toLowerCase() === '.html') {
@@ -321,7 +331,7 @@ function buildOnlineAudioProxyHeaders(record = {}, req = {}) {
   }
   headers['User-Agent'] = headers['User-Agent']
     || headers['user-agent']
-    || 'Mozilla/5.0 NexPlay/1.0';
+    || 'Mozilla/5.0 Nagic/1.0';
   headers.Accept = headers.Accept || '*/*';
   const range = String(req?.headers?.range || '').trim();
   if (range) headers.Range = range;
@@ -509,7 +519,7 @@ async function startLocalServer() {
     return localPort;
   } catch (err) {
     if (err?.code === 'EADDRINUSE') {
-      throw new Error(`NexPlay could not start because http://${HOST}:${FIXED_PORT}/ is already in use.`);
+      throw new Error(`Nagic could not start because http://${HOST}:${FIXED_PORT}/ is already in use.`);
     }
     throw err;
   }
@@ -545,7 +555,7 @@ async function migrateDesktopShellCache(port) {
       storages: ['serviceworkers', 'cachestorage']
     });
   } catch (error) {
-    console.warn('[NexPlay] Failed to migrate the desktop shell cache', error);
+    console.warn('[Nagic] Failed to migrate the desktop shell cache', error);
     return false;
   }
 
@@ -558,7 +568,7 @@ async function migrateDesktopShellCache(port) {
       migratedAt: new Date().toISOString()
     }), 'utf8');
   } catch (error) {
-    console.warn('[NexPlay] Failed to save the desktop shell cache marker', error);
+    console.warn('[Nagic] Failed to save the desktop shell cache marker', error);
   }
   return true;
 }
@@ -936,7 +946,7 @@ async function fetchApprovedRemoteJson(payload = {}) {
         method: 'GET',
         headers: {
           Accept: 'application/json',
-          'User-Agent': `NexPlay/${app.getVersion()}`
+          'User-Agent': `Nagic/${app.getVersion()}`
         },
         redirect: 'manual',
         cache: 'no-store',
@@ -997,7 +1007,7 @@ function openInSystemBrowser(rawUrl = '') {
 }
 
 // External pages belong in the user's browser, which shows the address and
-// keeps their sign-ins out of NexPlay's session.
+// keeps their sign-ins out of Nagic's session.
 function restrictWindowNavigation(contents) {
   contents.setWindowOpenHandler(({ url }) => {
     if (!isLocalAppUrl(url)) openInSystemBrowser(url);
@@ -1013,7 +1023,7 @@ function restrictWindowNavigation(contents) {
 function registerTrustedIpcHandler(channel, handler) {
   ipcMain.handle(channel, (event, ...args) => {
     if (!isTrustedRendererSender(event)) {
-      throw new Error('Unauthorized NexPlay desktop request.');
+      throw new Error('Unauthorized Nagic desktop request.');
     }
     return handler(event, ...args);
   });
@@ -1275,10 +1285,10 @@ function describeYtDlpFailure(rawText = '', fallbackMessage = 'yt-dlp failed.') 
     : '';
 
   if (/No supported JavaScript runtime could be found/i.test(joined)) {
-    return 'Desktop online playback needs Deno or Node.js 20+ for YouTube playback. Install one, then restart NexPlay.';
+    return 'Desktop online playback needs Deno or Node.js 20+ for YouTube playback. Install one, then restart Nagic.';
   }
   if (/This video is not available/i.test(primaryError || joined)) {
-    return 'NexPlay could not find a playable YouTube match for this track.';
+    return 'Nagic could not find a playable YouTube match for this track.';
   }
   if (primaryError) return primaryError;
   if (dedupedLines.length) {
@@ -1385,7 +1395,7 @@ async function spawnYtDlpProcess(args = [], options = {}) {
   }
 
   const detail = lastError?.message ? ` Last error: ${lastError.message}` : '';
-  throw new Error(`Install yt-dlp or set NEXPLAY_YTDLP_PATH to a working executable, then restart NexPlay.${detail}`);
+  throw new Error(`Install yt-dlp or set NEXPLAY_YTDLP_PATH to a working executable, then restart Nagic.${detail}`);
 }
 
 function getFfmpegBinary() {
@@ -2348,7 +2358,7 @@ async function resolveOnlineTrackAudioStream(rawPayload = {}) {
     sourceUrl = sanitizePlainText(resolved?.canonicalUrl || (videoId ? `https://www.youtube.com/watch?v=${videoId}` : ''));
   }
   if (!sourceUrl) {
-    throw new Error('NexPlay could not resolve a YouTube audio stream for this track.');
+    throw new Error('Nagic could not resolve a YouTube audio stream for this track.');
   }
 
   const timeoutMs = Math.max(5000, Number(rawPayload.timeoutMs || ONLINE_AUDIO_STREAM_RESOLVE_TIMEOUT_MS) || ONLINE_AUDIO_STREAM_RESOLVE_TIMEOUT_MS);
@@ -2365,7 +2375,7 @@ async function resolveOnlineTrackAudioStream(rawPayload = {}) {
   });
   const stream = extractYtDlpAudioStream(parsed);
   if (!stream?.url) {
-    throw new Error('NexPlay could not find a playable YouTube audio stream for this track.');
+    throw new Error('Nagic could not find a playable YouTube audio stream for this track.');
   }
   const streamVideoId = videoId || extractYouTubeVideoIdFromYtDlpEntry(parsed) || sanitizePlainText(parsed?.id || '');
   const token = createOnlineAudioStreamToken({
@@ -2899,7 +2909,7 @@ if (!hasSingleInstanceLock) {
     try {
       await createWindow();
     } catch (error) {
-      dialog.showErrorBox('NexPlay startup failed', error?.message || 'Unable to start the local NexPlay server.');
+      dialog.showErrorBox('Nagic startup failed', error?.message || 'Unable to start the local Nagic server.');
       app.quit();
       return;
     }
@@ -2915,7 +2925,7 @@ if (!hasSingleInstanceLock) {
         try {
           await createWindow();
         } catch (error) {
-          dialog.showErrorBox('NexPlay startup failed', error?.message || 'Unable to start the local NexPlay server.');
+          dialog.showErrorBox('Nagic startup failed', error?.message || 'Unable to start the local Nagic server.');
           app.quit();
         }
       }

@@ -12,16 +12,16 @@ function startUpdates(updater, dialog) {
     let ready = false;
     let checking = false;
     /** @param {unknown} error */
-    const warn = (error) => console.warn('NexPlay update failed:', error instanceof Error ? error.message : error);
+    const warn = (error) => console.warn('Nagic update failed:', error instanceof Error ? error.message : error);
     updater.on('error', warn);
     updater.once('update-downloaded', async ({ version }) => {
         ready = true;
         try {
             const { response } = await dialog.showMessageBox({
                 type: 'info',
-                title: 'NexPlay update',
-                message: `NexPlay ${version} is ready to install.`,
-                detail: 'Restart now or keep listening and install when you quit NexPlay.',
+                title: 'Nagic update',
+                message: `Nagic ${version} is ready to install.`,
+                detail: 'Restart now or keep listening and install when you quit Nagic.',
                 buttons: ['Restart now', 'Install on exit'],
                 defaultId: 1,
                 cancelId: 1

@@ -257,7 +257,7 @@ test('switching tracks re-renders the "Next:" line from the newly current track'
 });
 
 test('the standby mini player starts with its empty cover hidden, not a broken image', () => {
-    // The markup ships "Standby / NexPlay OS" with no cover yet; every runtime path that
+    // The markup ships "Standby / Nagic OS" with no cover yet; every runtime path that
     // clears the cover (resetMusicGamePlayerShell, updateTrackUI) also hides the image.
     const cover = html.match(/<img id="mini-cover"[^>]*>/);
     assert.ok(cover, 'mini-cover markup should exist');

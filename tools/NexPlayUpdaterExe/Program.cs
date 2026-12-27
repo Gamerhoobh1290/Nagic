@@ -32,7 +32,7 @@ internal static class Program
         {
             MessageBox.Show(
                 ex.Message,
-                "NexPlay Updater",
+                "Nagic Updater",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error);
             return 1;
@@ -213,7 +213,7 @@ internal sealed class UpdaterWindow : Form, IUpdaterUi
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-        Text = "NexPlay Updater";
+        Text = "Nagic Updater";
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
@@ -237,7 +237,7 @@ internal sealed class UpdaterWindow : Form, IUpdaterUi
             Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
         });
         Controls.Add(new BrandMark { Location = new Point(28, 26), Size = new Size(46, 46) });
-        Controls.Add(CreateLabel("NexPlay Updater", new Point(86, 23), new Size(380, 32), Color.White, AppBackground, new Font("Segoe UI Semibold", 16F, FontStyle.Bold, GraphicsUnit.Point)));
+        Controls.Add(CreateLabel("Nagic Updater", new Point(86, 23), new Size(380, 32), Color.White, AppBackground, new Font("Segoe UI Semibold", 16F, FontStyle.Bold, GraphicsUnit.Point)));
         Controls.Add(CreateLabel("Windows desktop app", new Point(88, 54), new Size(380, 20), TextMuted, AppBackground, new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point)));
 
         _statusBadge.Location = new Point(604, 34);
@@ -293,7 +293,7 @@ internal sealed class UpdaterWindow : Form, IUpdaterUi
         _detail.BackColor = PanelFillAlt;
         _detail.ForeColor = TextSoft;
         _detail.Font = new Font("Segoe UI", 10F, FontStyle.Regular, GraphicsUnit.Point);
-        _detail.Text = "Starting NexPlay update checks.";
+        _detail.Text = "Starting Nagic update checks.";
         _detail.HandleCreated += (_, _) => UseDarkScrollbars(_detail);
         card.Controls.Add(_detail);
 
@@ -639,7 +639,7 @@ internal sealed class UpdaterWindow : Form, IUpdaterUi
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"The updater log could not be opened.{Environment.NewLine}{Environment.NewLine}{ex.Message}", "NexPlay Updater", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show($"The updater log could not be opened.{Environment.NewLine}{Environment.NewLine}{ex.Message}", "Nagic Updater", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
     }
 
@@ -809,10 +809,10 @@ internal sealed class AccentStrip : Control
 
 internal static class UpdateLauncher
 {
-    private const string ProductName = "NexPlay";
-    private const string ProductExecutableName = "NexPlay.exe";
-    private const string ProductProcessName = "NexPlay";
-    private const string UpdaterDisplayName = "NexPlay Updater";
+    private const string ProductName = "Nagic";
+    private const string ProductExecutableName = "Nagic.exe";
+    private const string ProductProcessName = "Nagic";
+    private const string UpdaterDisplayName = "Nagic Updater";
     private const string ManifestFileName = ".nexplay-updater-manifest.txt";
     private const string ReleaseReceiptFileName = ".nexplay-updater-release.json";
     private const string UpdateConfigFileName = "nexplay-updater.json";
@@ -862,7 +862,7 @@ internal static class UpdateLauncher
         {
             BeginLog(args);
             options = UpdaterOptions.Parse(args);
-            ui?.Report("Starting updater", "Locating the installed NexPlay app.", 5);
+            ui?.Report("Starting updater", "Locating the installed Nagic app.", 5);
             var installDirectory = string.Empty;
             var entry = !string.IsNullOrWhiteSpace(options.InstallDirectory)
                 ? CreatePortableInstalledEntry(ResolveInstallDirectoryOption(options.InstallDirectory, "install target"))
@@ -872,7 +872,7 @@ internal static class UpdateLauncher
                 installDirectory = ResolvePortableInstallDirectory(options);
                 if (string.IsNullOrWhiteSpace(installDirectory))
                 {
-                    Log("No installed NexPlay registry entry or portable app folder was found.");
+                    Log("No installed Nagic registry entry or portable app folder was found.");
                     ShowMessage(
                         $"{ProductName} is not installed on this PC, and no portable app folder was found.{Environment.NewLine}{Environment.NewLine}Pass --install-dir <folder> to update an unpacked Windows app folder.",
                         MessageBoxIcon.Information,
@@ -894,11 +894,11 @@ internal static class UpdateLauncher
             entry = entry with { InstalledVersionLabel = DetectInstalledVersionLabel(installDirectory, entry.DisplayVersion) };
             Log($"Installed release: {entry.InstalledVersionLabel}. Registry version: {FormatVersionLabel(entry.DisplayVersion)}.");
             ui?.ShowRelease(entry.InstalledVersionLabel, null, null);
-            ui?.Report("Locating NexPlay", $"Found NexPlay {entry.InstalledVersionLabel}.", 10);
+            ui?.Report("Locating Nagic", $"Found Nagic {entry.InstalledVersionLabel}.", 10);
 
             if (HasOrphanedUpdateTransaction(installDirectory))
             {
-                ui?.Report("Recovering update", "Restoring NexPlay after an interrupted update.", 8);
+                ui?.Report("Recovering update", "Restoring Nagic after an interrupted update.", 8);
                 var recoveryElevation = EnsureElevationIfNeeded(installDirectory, options, ui);
                 if (recoveryElevation == ElevationResult.Cancelled)
                 {
@@ -913,7 +913,7 @@ internal static class UpdateLauncher
                 if (RecoverOrphanedUpdateTransactions(installDirectory, options, ui))
                 {
                     ShowMessage(
-                        "NexPlay was restored after an interrupted update. Run the updater again when you are ready to retry.",
+                        "Nagic was restored after an interrupted update. Run the updater again when you are ready to retry.",
                         MessageBoxIcon.Information,
                         options.Silent,
                         ui);
@@ -977,7 +977,7 @@ internal static class UpdateLauncher
 
                 sourceDirectory = DownloadAndPrepareRemoteUpdate(remoteUpdate, options, ui);
                 Log($"Resolved source directory: {sourceDirectory}");
-                ui?.Report("Validating update", "Checking the downloaded NexPlay payload.", 58);
+                ui?.Report("Validating update", "Checking the downloaded Nagic payload.", 58);
                 ValidateDirectories(installDirectory, sourceDirectory);
             }
             else
@@ -1077,19 +1077,19 @@ internal static class UpdateLauncher
                     }
                     catch (Exception ex)
                     {
-                        Log($"Could not relaunch NexPlay after rollback: {ex}");
+                        Log($"Could not relaunch Nagic after rollback: {ex}");
                     }
                 }
 
                 if (rollbackError is not null)
                 {
                     throw new InvalidOperationException(
-                        $"The update failed and the previous NexPlay installation could not be fully restored.{Environment.NewLine}{Environment.NewLine}Update error: {updateError.Message}{Environment.NewLine}Rollback error: {rollbackError.Message}{Environment.NewLine}Recovery backup: {transaction?.DirectoryPath}",
+                        $"The update failed and the previous Nagic installation could not be fully restored.{Environment.NewLine}{Environment.NewLine}Update error: {updateError.Message}{Environment.NewLine}Rollback error: {rollbackError.Message}{Environment.NewLine}Recovery backup: {transaction?.DirectoryPath}",
                         new AggregateException(updateError, rollbackError));
                 }
 
                 throw new InvalidOperationException(
-                    $"The update failed. The previous NexPlay installation was restored.{Environment.NewLine}{Environment.NewLine}{updateError.Message}",
+                    $"The update failed. The previous Nagic installation was restored.{Environment.NewLine}{Environment.NewLine}{updateError.Message}",
                     updateError);
             }
             finally
@@ -1108,9 +1108,9 @@ internal static class UpdateLauncher
             {
                 var launchNow = ui is not null
                     ? ui.CompleteAndAskLaunch(
-                        $"NexPlay {installedNow} is installed",
+                        $"Nagic {installedNow} is installed",
                         $"Updated {result.SyncedFiles} app files and removed {result.RemovedFiles} old ones.{Environment.NewLine}{Environment.NewLine}Your library, playlists and settings are stored separately and were not changed.",
-                        "Launch NexPlay",
+                        "Launch Nagic",
                         "Close")
                     : MessageBox.Show(
                         $"Update finished.{Environment.NewLine}{Environment.NewLine}Synced files: {result.SyncedFiles}{Environment.NewLine}Removed stale files: {result.RemovedFiles}{Environment.NewLine}{Environment.NewLine}Launch {ProductName} now?",
@@ -1219,7 +1219,7 @@ internal static class UpdateLauncher
         return !string.IsNullOrWhiteSpace(displayName)
             && Regex.IsMatch(
                 displayName.Trim(),
-                @"^NexPlay(?:\s+\d+(?:\.\d+){1,3})?$",
+                @"^Nagic(?:\s+\d+(?:\.\d+){1,3})?$",
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }
 
@@ -1294,7 +1294,7 @@ internal static class UpdateLauncher
         }
 
         throw new InvalidOperationException(
-            $"The provided {label} folder was not a valid NexPlay Windows app folder:{Environment.NewLine}{installDirectory}");
+            $"The provided {label} folder was not a valid Nagic Windows app folder:{Environment.NewLine}{installDirectory}");
     }
 
     private static string ResolvePortableInstallDirectory(UpdaterOptions options)
@@ -1328,7 +1328,7 @@ internal static class UpdateLauncher
         }
         catch (Exception ex)
         {
-            Log($"Could not read portable NexPlay executable version: {ex.Message}");
+            Log($"Could not read portable Nagic executable version: {ex.Message}");
         }
 
         return new InstalledAppEntry(
@@ -1369,7 +1369,7 @@ internal static class UpdateLauncher
         }
 
         throw new InvalidOperationException(
-            $"A valid NexPlay build folder was not found.{Environment.NewLine}{Environment.NewLine}Expected a folder like 'win-unpacked' next to the updater or inside 'dist'.");
+            $"A valid Nagic build folder was not found.{Environment.NewLine}{Environment.NewLine}Expected a folder like 'win-unpacked' next to the updater or inside 'dist'.");
     }
 
     private static string? ResolveUpdateManifestLocation(UpdaterOptions options, string installDirectory)
@@ -1567,7 +1567,7 @@ internal static class UpdateLauncher
             }
             catch (Exception ex)
             {
-                Log($"Could not read the installed NexPlay executable version: {ex.Message}");
+                Log($"Could not read the installed Nagic executable version: {ex.Message}");
             }
         }
 
@@ -1938,7 +1938,7 @@ internal static class UpdateLauncher
             }
         }
 
-        throw new InvalidOperationException("The downloaded update did not contain a valid NexPlay win-unpacked payload.");
+        throw new InvalidOperationException("The downloaded update did not contain a valid Nagic win-unpacked payload.");
     }
 
     private static string ReadTextFromLocation(string location, bool allowInsecure)
@@ -2349,12 +2349,12 @@ internal static class UpdateLauncher
     {
         if (PathComparer.Equals(installDirectory, sourceDirectory))
         {
-            throw new InvalidOperationException("The update source folder is the same as the installed NexPlay folder.");
+            throw new InvalidOperationException("The update source folder is the same as the installed Nagic folder.");
         }
 
         if (IsPathNestedInside(sourceDirectory, installDirectory) || IsPathNestedInside(installDirectory, sourceDirectory))
         {
-            throw new InvalidOperationException("The update source folder cannot be nested inside the installed NexPlay folder, or vice versa.");
+            throw new InvalidOperationException("The update source folder cannot be nested inside the installed Nagic folder, or vice versa.");
         }
     }
 
@@ -2370,7 +2370,7 @@ internal static class UpdateLauncher
 
         if (IsAdministrator())
         {
-            throw new UnauthorizedAccessException("The installed NexPlay folder is not writable even when running as administrator.");
+            throw new UnauthorizedAccessException("The installed Nagic folder is not writable even when running as administrator.");
         }
 
         if (!options.Silent)
@@ -2378,12 +2378,12 @@ internal static class UpdateLauncher
             var elevate = ui is not null
                 ? ui.Confirm(
                     "Administrator permission needed",
-                    "Updating this NexPlay installation needs administrator permission. Relaunch the updater as administrator now?",
+                    "Updating this Nagic installation needs administrator permission. Relaunch the updater as administrator now?",
                     "Relaunch as admin",
                     "Cancel",
                     32)
                 : MessageBox.Show(
-                    "Updating this NexPlay installation needs administrator permission. Relaunch the updater as administrator now?",
+                    "Updating this Nagic installation needs administrator permission. Relaunch the updater as administrator now?",
                     UpdaterDisplayName,
                     MessageBoxButtons.YesNo,
                     MessageBoxIcon.Question,
@@ -2480,7 +2480,7 @@ internal static class UpdateLauncher
         UpdaterOptions options,
         IUpdaterUi? ui = null)
     {
-        ui?.Report("Checking running app", "Looking for open NexPlay windows.", 60);
+        ui?.Report("Checking running app", "Looking for open Nagic windows.", 60);
         var runningProcesses = GetInstalledAppProcesses(installDirectory);
 
         if (runningProcesses.Length == 0)
@@ -2492,7 +2492,7 @@ internal static class UpdateLauncher
         {
             var response = ui is not null
                 ? ui.Confirm(
-                    "Close NexPlay?",
+                    "Close Nagic?",
                     $"{ProductName} is currently open and must be closed before updating.",
                     "Close and continue",
                     "Cancel",
@@ -2507,11 +2507,11 @@ internal static class UpdateLauncher
             if (!response)
             {
                 DisposeProcesses(runningProcesses);
-                throw new OperationCanceledException("Update cancelled because NexPlay is still running.");
+                throw new OperationCanceledException("Update cancelled because Nagic is still running.");
             }
         }
 
-        ui?.Report("Closing NexPlay", "Stopping the running app before installing files.", 64);
+        ui?.Report("Closing Nagic", "Stopping the running app before installing files.", 64);
         StopInstalledAppProcesses(installDirectory, runningProcesses);
         EnsureInstalledAppStopped(installDirectory);
         return true;
@@ -2530,7 +2530,7 @@ internal static class UpdateLauncher
         {
             if (remainingProcesses.Length > 0)
             {
-                throw new InvalidOperationException("NexPlay restarted while the update was being prepared. Close it and try the update again.");
+                throw new InvalidOperationException("Nagic restarted while the update was being prepared. Close it and try the update again.");
             }
         }
         finally
@@ -2587,7 +2587,7 @@ internal static class UpdateLauncher
 
         if (!WaitForInstalledAppExit(installDirectory, 10000))
         {
-            throw new TimeoutException("Timed out while closing NexPlay.");
+            throw new TimeoutException("Timed out while closing Nagic.");
         }
     }
 
@@ -2638,7 +2638,7 @@ internal static class UpdateLauncher
         }
         catch (Exception ex)
         {
-            Log($"Could not request a graceful NexPlay shutdown; remaining processes will be stopped after the grace period: {ex.Message}");
+            Log($"Could not request a graceful Nagic shutdown; remaining processes will be stopped after the grace period: {ex.Message}");
         }
     }
 
@@ -2702,7 +2702,7 @@ internal static class UpdateLauncher
             process.Kill(entireProcessTree: true);
             if (!process.WaitForExit(10000))
             {
-                throw new TimeoutException("Timed out while closing NexPlay.");
+                throw new TimeoutException("Timed out while closing Nagic.");
             }
         }
         catch (InvalidOperationException)
@@ -2732,10 +2732,10 @@ internal static class UpdateLauncher
         RunRobocopy(sourceDirectory, installDirectory, ui);
         ValidateCopiedPayload(sourceDirectory, installDirectory, ui);
 
-        ui?.Report("Cleaning old files", "Removing files that are no longer part of NexPlay.", 92);
+        ui?.Report("Cleaning old files", "Removing files that are no longer part of Nagic.", 92);
         var removedCount = RemoveStaleFiles(installDirectory, previousFiles, currentFiles);
         SaveManifest(manifestPath, currentFiles);
-        ui?.Report("Update complete", "NexPlay files are installed and validated.", 100);
+        ui?.Report("Update complete", "Nagic files are installed and validated.", 100);
         return new UpdateResult(currentFiles.Count, removedCount);
     }
 
@@ -2757,7 +2757,7 @@ internal static class UpdateLauncher
 
             if (!acquired)
             {
-                throw new InvalidOperationException("Another NexPlay updater is already working on this installation.");
+                throw new InvalidOperationException("Another Nagic updater is already working on this installation.");
             }
 
             return new InstallMutexLease(mutex);
@@ -2910,7 +2910,7 @@ internal static class UpdateLauncher
             if (!string.Equals(journal.InstallIdentity, identity, StringComparison.OrdinalIgnoreCase)
                 || !PathComparer.Equals(NormalizeDirectory(journal.InstallDirectory ?? string.Empty), NormalizeDirectory(installDirectory)))
             {
-                throw new InvalidOperationException($"An updater transaction journal did not match this NexPlay installation and was preserved: {directory}");
+                throw new InvalidOperationException($"An updater transaction journal did not match this Nagic installation and was preserved: {directory}");
             }
 
             var backupDirectory = ResolveContainedPath(directory, TransactionBackupDirectoryName, "transaction backup");
@@ -2963,7 +2963,7 @@ internal static class UpdateLauncher
             {
                 Log($"Interrupted-update recovery failed and was preserved at {transaction.DirectoryPath}: {ex}");
                 throw new InvalidOperationException(
-                    $"NexPlay could not be restored after an interrupted update. The recovery backup was preserved at:{Environment.NewLine}{transaction.DirectoryPath}{Environment.NewLine}{Environment.NewLine}{ex.Message}",
+                    $"Nagic could not be restored after an interrupted update. The recovery backup was preserved at:{Environment.NewLine}{transaction.DirectoryPath}{Environment.NewLine}{Environment.NewLine}{ex.Message}",
                     ex);
             }
         }
@@ -2994,7 +2994,7 @@ internal static class UpdateLauncher
         EnsureTreeContainsNoReparsePoints(rollbackDirectory, "rollback backup");
         RunRobocopyCore(rollbackDirectory, installDirectory, mirror: true);
         ValidateDirectoryMirror(rollbackDirectory, installDirectory, "restored installation");
-        Log("Restored and validated the previous NexPlay installation.");
+        Log("Restored and validated the previous Nagic installation.");
     }
 
     private static void CleanupRollbackBackup(string rollbackDirectory, bool preserveForRecovery)
@@ -3038,7 +3038,7 @@ internal static class UpdateLauncher
         string installDirectory,
         IUpdaterUi? ui = null)
     {
-        ui?.Report("Installing update", "Copying NexPlay files into the installed app folder.", 72);
+        ui?.Report("Installing update", "Copying Nagic files into the installed app folder.", 72);
         RunRobocopyCore(sourceDirectory, installDirectory, mirror: false);
     }
 
@@ -3089,7 +3089,7 @@ internal static class UpdateLauncher
         string installDirectory,
         IUpdaterUi? ui = null)
     {
-        ui?.Report("Validating install", "Checking required NexPlay files.", 84);
+        ui?.Report("Validating install", "Checking required Nagic files.", 84);
         foreach (var relativePath in RequiredSourceFiles)
         {
             var sourcePath = Path.Combine(sourceDirectory, relativePath);
@@ -3126,7 +3126,7 @@ internal static class UpdateLauncher
         HashSet<string> safeFiles;
         try
         {
-            EnsureTreeContainsNoReparsePoints(candidate, "NexPlay folder");
+            EnsureTreeContainsNoReparsePoints(candidate, "Nagic folder");
             safeFiles = EnumerateSafeRelativeFiles(candidate);
         }
         catch (Exception ex)
@@ -3323,7 +3323,7 @@ internal static class UpdateLauncher
         var executablePath = Path.Combine(installDirectory, ProductExecutableName);
         if (!File.Exists(executablePath))
         {
-            throw new FileNotFoundException("The updated NexPlay executable was not found.", executablePath);
+            throw new FileNotFoundException("The updated Nagic executable was not found.", executablePath);
         }
 
         using var process = Process.Start(new ProcessStartInfo
@@ -3335,7 +3335,7 @@ internal static class UpdateLauncher
 
         if (process is null)
         {
-            throw new InvalidOperationException("The updated NexPlay app could not be launched.");
+            throw new InvalidOperationException("The updated Nagic app could not be launched.");
         }
     }
 
@@ -3352,11 +3352,11 @@ internal static class UpdateLauncher
         }
         catch (Exception ex)
         {
-            Log($"The {operation} committed successfully, but NexPlay could not be launched: {ex}");
+            Log($"The {operation} committed successfully, but Nagic could not be launched: {ex}");
             try
             {
                 ShowMessage(
-                    $"NexPlay was {operation switch { "recovery" => "restored", _ => "updated" }} successfully, but it could not be launched automatically.{Environment.NewLine}{Environment.NewLine}{ex.Message}",
+                    $"Nagic was {operation switch { "recovery" => "restored", _ => "updated" }} successfully, but it could not be launched automatically.{Environment.NewLine}{Environment.NewLine}{ex.Message}",
                     MessageBoxIcon.Warning,
                     silent,
                     ui);
@@ -3388,7 +3388,7 @@ internal static class UpdateLauncher
                 return;
             }
 
-            // The first line of these messages reads as a headline ("NexPlay is up to date.").
+            // The first line of these messages reads as a headline ("Nagic is up to date.").
             var lines = message.Split(new[] { "\r\n", "\n" }, 2, StringSplitOptions.None);
             var firstLine = lines[0].Trim().TrimEnd('.');
             var useFirstLine = firstLine.Length is > 0 and <= 64;
@@ -3551,7 +3551,7 @@ internal static class UpdateLauncher
             throw new InvalidOperationException("The current user's local application-data folder could not be resolved for updater recovery files.");
         }
 
-        return EnsureSecureDirectoryPath(localAppData, "NexPlay", "UpdaterTransactions");
+        return EnsureSecureDirectoryPath(localAppData, "Nagic", "UpdaterTransactions");
     }
 
     private static string EnsureSecureDirectoryPath(string trustedBaseDirectory, params string[] childNames)
@@ -3691,7 +3691,7 @@ internal static class UpdateLauncher
         var candidatePath = NormalizePath(Path.Combine(normalizedRoot, relativePath));
         if (!candidatePath.StartsWith(normalizedRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException($"The {label} path escapes the NexPlay directory: {relativePath}");
+            throw new InvalidOperationException($"The {label} path escapes the Nagic directory: {relativePath}");
         }
 
         return candidatePath;

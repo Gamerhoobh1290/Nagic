@@ -215,7 +215,7 @@ test('High End tab motion respects every performance and accessibility gate', ()
         [{ preset: '', bodyClasses: [] }, false, 'unselected preset'],
         [{ tier: 'degraded', bodyClasses: ['performance-preset-high-end', 'creative-throttle-degraded'] }, false, 'adaptive degraded tier'],
         [{ tier: 'low', bodyClasses: ['performance-preset-high-end', 'creative-throttle-low'] }, false, 'adaptive low tier'],
-        [{ bodyClasses: ['performance-preset-high-end', 'reduce-motion'] }, false, 'NexPlay Reduced Motion'],
+        [{ bodyClasses: ['performance-preset-high-end', 'reduce-motion'] }, false, 'Nagic Reduced Motion'],
         [{ osReducedMotion: true }, false, 'operating-system reduced motion'],
         [{ documentHidden: true }, false, 'hidden document'],
         [{ activeTab: 'online-videos' }, false, 'Online Videos playback surface'],
@@ -409,17 +409,18 @@ test('tab entrance CSS is strictly High End, adaptive-safe, and compositor-only'
     assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*animation-duration: 0\.001ms !important/);
 });
 
-test('Windows updater release uses 2.2.3.0 without invalidating npm SemVer', () => {
+test('Windows updater and npm versions agree for Nagic', () => {
     const packageJson = JSON.parse(read('package.json'));
     const packageLock = JSON.parse(read('package-lock.json'));
     const updaterProject = read('tools/NexPlayUpdaterExe/NexPlayUpdaterExe.csproj');
     const releaseScript = read('scripts/Create-NexPlayUpdatePackage.ps1');
-    assert.equal(packageJson.version, '2.2.3');
-    assert.equal(packageJson.build.buildVersion, '2.2.3.0');
-    assert.equal(packageLock.version, '2.2.3');
-    assert.equal(packageLock.packages[''].version, '2.2.3');
+    assert.equal(packageJson.build.productName, 'Nagic');
+    assert.match(packageJson.version, /^\d+\.\d+\.\d+$/);
+    assert.equal(packageJson.build.buildVersion, packageJson.version + '.0');
+    assert.equal(packageLock.version, packageJson.version);
+    assert.equal(packageLock.packages[''].version, packageJson.version);
     for (const field of ['Version', 'InformationalVersion', 'AssemblyVersion', 'FileVersion']) {
-        assert.match(updaterProject, new RegExp(`<${field}>2\\.2\\.3\\.0<\\/${field}>`));
+        assert.ok(updaterProject.includes(`<${field}>${packageJson.build.buildVersion}</${field}>`));
     }
     assert.match(releaseScript, /\$BuildVersion = if \(\$PackageJson\.build -and \$PackageJson\.build\.buildVersion\)/);
     assert.match(releaseScript, /\$Version = if \(\[string\]::IsNullOrWhiteSpace\(\$BuildVersion\)\)[\s\S]*\$BuildVersion/);
