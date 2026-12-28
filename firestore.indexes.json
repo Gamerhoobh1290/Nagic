@@ -1,0 +1,6 @@
+{
+    "indexes": [],
+    "fieldOverrides": [
+        { "collectionGroup": "nagicSync", "fieldPath": "payload", "indexes": [] }
+    ]
+}

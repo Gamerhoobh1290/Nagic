@@ -1,6 +1,6 @@
 {
   "name": "nexplay-next",
-  "version": "2.2.5",
+  "version": "2.2.6",
   "description": "Nagic desktop application",
   "author": "Nagic",
   "private": true,
@@ -38,7 +38,7 @@
   "build": {
     "appId": "com.nexplay.app",
     "productName": "Nagic",
-    "buildVersion": "2.2.5.0",
+    "buildVersion": "2.2.6.0",
     "publish": {
       "provider": "github",
       "owner": "Gamerhoobh1290",

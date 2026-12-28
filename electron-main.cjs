@@ -204,15 +204,16 @@ function getDesktopSecurityHeaders(filePath = '') {
     'Referrer-Policy': 'strict-origin-when-cross-origin'
   };
   if (path.extname(String(filePath || '')).toLowerCase() === '.html') {
+    const googleLogin = path.basename(filePath) === 'google-signin.html';
     headers['Content-Security-Policy'] = [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' https://www.youtube.com",
+      googleLogin ? "script-src 'self' https://apis.google.com" : "script-src 'self' 'unsafe-inline' https://www.youtube.com",
       "style-src 'self' 'unsafe-inline'",
       "font-src 'self' data:",
       "img-src 'self' data: blob: https:",
       "media-src 'self' data: blob: https:",
       "connect-src 'self' https:",
-      "frame-src https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://www.dailymotion.com https://geo.dailymotion.com",
+      googleLogin ? "frame-src https://nagic-music-1290.firebaseapp.com" : "frame-src https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://www.dailymotion.com https://geo.dailymotion.com",
       "worker-src 'self' blob:",
       "object-src 'none'",
       "base-uri 'self'",
@@ -426,12 +427,53 @@ function isAllowedRequestHost(hostHeader) {
   return [`${HOST}:${port}`, `127.0.0.1:${port}`, `[::1]:${port}`].includes(host);
 }
 
+let pendingGoogleLogin;
+
+// A single-use loopback handoff keeps Google login in the system browser.
+function startGoogleLogin() {
+  pendingGoogleLogin?.finish(null);
+  return new Promise((resolve) => {
+    const nonce = crypto.randomBytes(32).toString('hex');
+    const finish = (token) => {
+      if (pendingGoogleLogin?.nonce !== nonce) return;
+      clearTimeout(timer);
+      pendingGoogleLogin = null;
+      resolve(token);
+    };
+    const timer = setTimeout(() => finish(null), 180000);
+    pendingGoogleLogin = { nonce, finish };
+    shell.openExternal(`http://${HOST}:${localPort || FIXED_PORT}/nexplay-next/google-signin.html#${nonce}`)
+      .catch(() => finish(null));
+  });
+}
+
+function handleGoogleLogin(req, res) {
+  const reject = () => { res.writeHead(403); res.end(); };
+  if (!pendingGoogleLogin || req.headers.origin !== `http://${HOST}:${localPort || FIXED_PORT}`
+      || req.headers['content-type'] !== 'application/json') return reject();
+  let body = '';
+  req.on('data', chunk => {
+    body += chunk;
+    if (body.length > 16384) req.destroy();
+  });
+  req.on('end', () => {
+    let data;
+    try { data = JSON.parse(body); } catch { return reject(); }
+    if (!pendingGoogleLogin || pendingGoogleLogin.nonce !== data?.nonce ||
+        typeof data.idToken !== 'string' || !data.idToken) return reject();
+    pendingGoogleLogin.finish(data.idToken);
+    res.writeHead(204);
+    res.end();
+  });
+}
+
 function requestHandler(req, res) {
   if (!isAllowedRequestHost(req.headers?.host)) {
     res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('Forbidden');
     return;
   }
+  if (req.method === 'POST' && req.url === '/nagic-google-login') return handleGoogleLogin(req, res);
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(405, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('Method Not Allowed');
@@ -2882,6 +2924,7 @@ registerTrustedIpcHandler(WATCH_FOLDERS_STOP_CHANNEL, async () => {
 registerTrustedIpcHandler(WATCH_FOLDERS_SCAN_CHANNEL, async () => {
   return scanWatchFoldersNow();
 });
+registerTrustedIpcHandler('nagic:google-login', startGoogleLogin);
 registerTrustedIpcHandler(LOCAL_MEDIA_PICK_CHANNEL, async (event) => {
   return pickLocalMediaFiles(event?.sender || null);
 });

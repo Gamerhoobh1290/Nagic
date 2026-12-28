@@ -14,6 +14,14 @@ Nagic is a music and video player for Windows, web, and mobile. Import your own 
 
 The desktop app checks for updates automatically. If you used NexPlay, install Nagic over your existing copy to keep your library, playlists, and settings.
 
+## Sync online music
+
+Open **Settings → Nagic account** and sign in with Google or create an email account. Use the same sign-in on Windows and in the [web player](https://gamerhoobh1290.github.io/Nagic/play/), including on your phone. The PC can be off after the first sync. You can also keep using Nagic without an account.
+
+Nagic combines saved online songs, favorites and online playlist entries. Local tracks in mixed playlists stay on the device that imported them. Your first synced device supplies shared preferences such as theme, playback speed and online radio. Sign out to return to the collection you used before signing in.
+
+Firebase Authentication handles sign-in. Cloud Firestore stores the account's music references, playlist names and shared preferences, with a 900 KiB limit per account. Audio, video, local file paths, personal API keys, history and private sessions stay out of sync. Playback still requires internet access and availability from the original provider.
+
 ## Explore your music
 
 - **Library and playlists** — Search by song or artist, save favorites, and revisit recently played tracks.

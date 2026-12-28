@@ -18185,6 +18185,7 @@ isQueueOverlayOpen: false
 
             container.innerHTML = `
                 <section id="settings-page" class="mobile-settings-stack">
+            <nagic-account></nagic-account>
                     <article class="mobile-settings-card">
                         <div class="text-[11px] font-black uppercase tracking-[0.2em] text-cyan-200/80">Phone Settings</div>
                         <h2 class="mt-2 text-3xl font-black tracking-tight text-white">Keep Nagic fast and thumb-friendly.</h2>
@@ -18676,6 +18677,7 @@ isQueueOverlayOpen: false
             `;
             container.innerHTML = `
                 <div id="settings-page" class="w-full max-w-5xl mx-auto flex flex-col gap-6">
+            <nagic-account></nagic-account>
                     <div class="holo-panel rounded-2xl p-5 md:p-6">
                         <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                             <div>
@@ -26003,6 +26005,7 @@ isQueueOverlayOpen: false
             }, { once: true });
         })();
     </script>
+    <script type="module" src="./js/features/account-sync.js"></script>
 </body>
 </html>
 
