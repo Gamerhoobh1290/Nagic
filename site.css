@@ -18,7 +18,7 @@ nav span{margin-left:3px}
 .hero{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;padding:120px var(--g) 60px;min-height:clamp(690px,94svh,1000px);background:radial-gradient(ellipse at 80% 57%,#4c3893 0%,#221d55 25%,transparent 54%),radial-gradient(ellipse at 54% 115%,#271845,transparent 52%),#090910}
 .copy{z-index:1;position:relative;max-width:min(40vw,550px);animation:appear .65s ease-out}
 .label{color:var(--lavender);text-transform:uppercase;font-size:13px;letter-spacing:.19em;font-weight:600;gap:12px}
-h1{font-size:clamp(120px,12.6vw,214px);font-weight:800;line-height:1;letter-spacing:-.078em;margin:.05em 0 .19em -.045em}
+h1{font-size:clamp(120px,12.6vw,214px);font-weight:800;line-height:1;letter-spacing:-.053em;margin:.05em 0 .19em -.045em}
 .lead{font-size:clamp(20px,1.65vw,27px);line-height:1.45;color:#d1cfdf;max-width:21em;letter-spacing:-.017em}
 .cta{margin-top:38px;gap:13px;width:fit-content;justify-content:center;background:#c7baff;color:#110e20;border-radius:14px;padding:18px 29px;font-weight:600;transition:transform .22s,background .22s}
 .cta:hover{transform:translateY(-3px);color:#110e20;background:#ddd4ff}
@@ -55,7 +55,7 @@ header{height:76px}.logo{font-size:23px;gap:4px}.logo img{width:34px;height:34px
 .hero{padding:118px var(--g) 0;flex-direction:column;text-align:center;min-height:0;background:radial-gradient(ellipse at 54% 95%,#5849ae,transparent 58%),#090910}
 .copy{max-width:470px}.label,.meta{justify-content:center}.label{font-size:11px}.lead{font-size:20px}h1{font-size:clamp(88px,23vw,137px);margin:.07em 0 .2em}
 .cta{margin:28px auto 0;padding:16px 24px;font-size:17px}.meta{font-size:13px;gap:7px}
-.art{position:relative;left:auto;top:auto;transform:none;width:min(109vw,630px);margin-top:48px;margin-bottom:max(-53vw,-295px);animation:appear .8s ease-out}
+.art{position:relative;left:auto;top:auto;transform:none;width:min(109vw,630px);margin-top:48px;margin-bottom:max(-40vw,-232px);animation:appear .8s ease-out}
 .highlights,.faq{grid-template-columns:1fr;gap:30px}.highlights{margin-top:36px}.faq br{display:none}.preview img{border-radius:9px}.section-title{margin-bottom:30px}footer{flex-wrap:wrap;font-size:14px;gap:18px}footer .logo{width:100%}
 }
 @media(max-width:400px){nav{gap:12px;font-size:13px}.lead{font-size:18px}.label{letter-spacing:.13em}.cta{font-size:16px}.logo{font-size:21px}}
