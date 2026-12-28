@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nagic Music Player — Free Music &amp; Video Player for Windows</title>
-<meta name="description" content="Download Nagic, a free music and video player for Windows. Play local files and online tracks, create playlists, follow synced lyrics and explore your listening stats.">
+<title>Nagic Music Player — Play Online or Download for Windows</title>
+<meta name="description" content="Open Nagic in your browser or download the free music and video player for Windows. Play local files and online tracks, create playlists, follow synced lyrics and explore your listening stats.">
 <link rel="canonical" href="https://gamerhoobh1290.github.io/Nagic/">
 <meta name="theme-color" content="#090910">
-<meta property="og:title" content="Nagic Music Player for Windows">
-<meta property="og:description" content="Bring your local collection and online music together. Download Nagic for free.">
+<meta property="og:title" content="Nagic Music Player for Web and Windows">
+<meta property="og:description" content="Bring your local collection and online music together. Play in your browser or download for Windows.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://gamerhoobh1290.github.io/Nagic/">
 <meta property="og:image" content="https://gamerhoobh1290.github.io/Nagic/library.jpg">
@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="./site.css">
 <link rel="preload" href="./outfit-800.woff2" as="font" type="font/woff2" crossorigin>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Nagic","alternateName":"Nagic Music Player","applicationCategory":"MultimediaApplication","operatingSystem":"Windows x64","url":"https://gamerhoobh1290.github.io/Nagic/","image":"https://gamerhoobh1290.github.io/Nagic/nagic.png","screenshot":"https://gamerhoobh1290.github.io/Nagic/library.jpg","downloadUrl":"https://github.com/Gamerhoobh1290/Nagic/releases/latest","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Nagic","alternateName":"Nagic Music Player","applicationCategory":"MultimediaApplication","operatingSystem":"Windows x64, Web","featureList":"Web music player, video playback, playlists and synced lyrics","url":"https://gamerhoobh1290.github.io/Nagic/","image":"https://gamerhoobh1290.github.io/Nagic/nagic.png","screenshot":"https://gamerhoobh1290.github.io/Nagic/library.jpg","downloadUrl":"https://github.com/Gamerhoobh1290/Nagic/releases/latest","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
 </script>
 <script defer src="./release.js"></script>
 </head>
@@ -29,11 +29,14 @@
 <main>
  <section class="hero" aria-labelledby="name">
    <div class="copy">
-    <p class="label"><svg width="32" height="23" viewBox="0 0 32 23" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M2 10v3m5-7v11m5-15v19m5-14v9m5-12v15m5-10v5"/></svg> Music player for Windows</p>
+    <p class="label"><svg width="32" height="23" viewBox="0 0 32 23" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M2 10v3m5-7v11m5-15v19m5-14v9m5-12v15m5-10v5"/></svg> Music player for web &amp; Windows</p>
     <h1 id="name">Nagic</h1>
     <p class="lead">Play your local files and online favorites in one place, with synced lyrics, playlists and video.</p>
-    <a class="cta" data-download href="https://github.com/Gamerhoobh1290/Nagic/releases/download/v2.2.5/Nagic-Setup-2.2.5.exe">
+    <div class="actions">
+      <a class="cta web" href="./play/"><svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4.9a1.5 1.5 0 0 1 2.3-1.27l11.25 7.1a1.5 1.5 0 0 1 0 2.54L8.3 20.37A1.5 1.5 0 0 1 6 19.1Z"/></svg>Open web player</a>
+      <a class="cta" data-download href="https://github.com/Gamerhoobh1290/Nagic/releases/download/v2.2.5/Nagic-Setup-2.2.5.exe">
     <svg width="19" height="19" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M0 0h9v9H0zm11 0h9v9h-9zM0 11h9v9H0zm11 0h9v9h-9z"/></svg>Download for Windows</a>
+    </div>
     <p class="meta">Free <b>·</b> Windows x64 <b>·</b> <a data-version href="https://github.com/Gamerhoobh1290/Nagic/releases/tag/v2.2.5">v2.2.5</a> <b>·</b> <span id="size">104 MB</span></p>
    </div>
    <div class="art" aria-hidden="true"><img src="record.webp" width="1560" height="1560" alt="" fetchpriority="high"></div>
@@ -50,7 +53,8 @@
  <section class="faq" id="faq">
   <div><p class="label">FAQ</p><h2>Before you<br> press play.</h2></div>
   <div>
-   <details open><summary>How do I install Nagic?</summary><p>Download the installer for 64-bit Windows and open the <strong>.exe</strong> file. The installer is unsigned, so Windows may show a publisher warning. You can check the file and its checksum on <a href="https://github.com/Gamerhoobh1290/Nagic/releases/latest">GitHub Releases</a>.</p></details>
+   <details open><summary>Can I use Nagic without installing it?</summary><p>Yes. <a href="./play/">Open the web player</a> and import music or videos from your device. Your browser keeps its own library, separate from the Windows app. Some online playback and download features require the desktop app.</p></details>
+   <details><summary>How do I install Nagic?</summary><p>Download the installer for 64-bit Windows and open the <strong>.exe</strong> file. The installer is unsigned, so Windows may show a publisher warning. You can check the file and its checksum on <a href="https://github.com/Gamerhoobh1290/Nagic/releases/latest">GitHub Releases</a>.</p></details>
    <details><summary>Is Nagic free?</summary><p>Yes. You can download Nagic and play your own music and videos for free. The Windows app checks for updates automatically.</p></details>
    <details><summary>Can I listen offline?</summary><p>Yes. Import music or video files stored on your computer. Online search and streaming need an internet connection. Some online features also use <a href="https://github.com/yt-dlp/yt-dlp">yt-dlp</a> and <a href="https://ffmpeg.org/">FFmpeg</a>.</p></details>
    <details><summary>Will I keep my NexPlay playlists?</summary><p>Nagic is the new name for NexPlay. Install it over your existing copy on the same Windows account to keep your library, playlists and settings.</p></details>
