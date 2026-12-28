@@ -207,6 +207,42 @@ function writeBuildManifest(outDir) {
   return manifest;
 }
 
+function preparePagesPlayer(outDir) {
+  // Pages serves .cjs as binary data. The two browser helpers are classic scripts.
+  const helpers = ['audio-queue-engine', 'legacy-online-music-helpers'];
+  for (const helper of helpers) {
+    const base = path.join(outDir, 'nexplay-next', helper);
+    fs.renameSync(base + '.cjs', base + '.js');
+  }
+  for (const file of ['Nagic.html', '404.html', 'index.html', 'Nagic.mobile.html']) {
+    const target = path.join(outDir, file);
+    let html = fs.readFileSync(target, 'utf8');
+    if (file === 'Nagic.html' || file === '404.html') {
+      html = html.replace(/\/(Nagic(?:\.mobile)?\.html|index\.html|assets\/)/g, './$1')
+        .replace('window.location.origin', 'window.location.href');
+    } else {
+      for (const helper of helpers) {
+        html = replaceExactlyOnce(html, helper + '.cjs', helper + '.js', helper);
+      }
+      if (file === 'index.html') {
+        // Only auto-route the directory URL. An explicit index.html always opens desktop.
+        const viewport = '<meta name="viewport" content="width=device-width, initial-scale=1.0">';
+        html = replaceExactlyOnce(html, viewport, `${viewport}
+    <script>
+      if (location.pathname.endsWith('/') &&
+          (/iPad|iPhone|iPod/i.test(navigator.userAgent) ||
+           (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ||
+           matchMedia('(pointer: coarse) and (max-width: 820px)').matches)) {
+        location.replace('./Nagic.mobile.html' + location.search + location.hash);
+      }
+    </script>`, 'desktop viewport');
+        html = html.replace('<title>Nagic - Hyperion OS</title>', '<title>Nagic Web Player</title>');
+      }
+    }
+    fs.writeFileSync(target, html, 'utf8');
+  }
+}
+
 function buildWebSite(options = {}) {
   const outDir = assertSafeOutputDirectory(options.outDir || defaultOutDir);
   fs.rmSync(outDir, { recursive: true, force: true });
@@ -215,6 +251,7 @@ function buildWebSite(options = {}) {
     if (!generatedBuildItems.has(item)) copyItem(outDir, item);
   }
   rewriteStagedDesktopWeb(outDir);
+  if (options.pages) preparePagesPlayer(outDir);
   stageWebServiceWorker(outDir);
   const manifest = writeBuildManifest(outDir);
   if (!options.quiet) {
@@ -241,7 +278,7 @@ module.exports = {
 };
 
 if (require.main === module) {
-  const result = buildWebSite({ outDir: readOutArgument(process.argv.slice(2)) });
+  const result = buildWebSite({ outDir: readOutArgument(process.argv.slice(2)), pages: process.argv.includes('--pages') });
   const { verifyWebBuild } = require('./verify-web-build.cjs');
   verifyWebBuild({ outDir: result.outDir });
 }

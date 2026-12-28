@@ -4,7 +4,7 @@
 
 Nagic is a music and video player for Windows, web, and mobile. Import your own files, build playlists, and switch between local tracks and online music in one player.
 
-**[Download Nagic for Windows](https://github.com/Gamerhoobh1290/Nagic/releases/latest)** · [Release history](https://github.com/Gamerhoobh1290/Nagic/releases) · [Nagic for iOS](https://github.com/Gamerhoobh1290/Nagic-IOS)
+**[Open the web player](https://gamerhoobh1290.github.io/Nagic/play/)** · **[Download Nagic for Windows](https://github.com/Gamerhoobh1290/Nagic/releases/latest)** · [Release history](https://github.com/Gamerhoobh1290/Nagic/releases) · [Nagic for iOS](https://github.com/Gamerhoobh1290/Nagic-IOS)
 
 ## Get started on Windows
 
@@ -34,6 +34,6 @@ npm ci
 npm start
 ```
 
-For the web version, run `npm run build:web-site` and serve the generated `output/nexplay-web-site` directory over HTTP or HTTPS.
+For the web version, run `npm run build:web-site` and serve the generated `output/nexplay-web-site` directory over HTTP or HTTPS. For GitHub Pages, run `npm run build:web-site -- --pages` and publish the contents of that directory under `play/` on the `gh-pages` branch.
 
 [Report a bug or suggest a feature](https://github.com/Gamerhoobh1290/Nagic/issues)

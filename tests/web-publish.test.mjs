@@ -377,6 +377,25 @@ test('mobile shell ships fully local assets and web staging produces a verifiabl
   }
 });
 
+test('Pages player uses subdirectory links and browser-compatible helper scripts', () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'nagic-pages-'));
+  const outDir = path.join(tempRoot, 'site');
+  try {
+    buildWebSite({ outDir, pages: true, quiet: true });
+    verifyWebBuild({ outDir, quiet: true });
+    const read = file => fs.readFileSync(path.join(outDir, file), 'utf8');
+    assert.match(read('Nagic.html'), /'\.\/Nagic\.mobile\.html'/);
+    assert.match(read('index.html'), /name="viewport"[\s\S]*location\.replace\('\.\/Nagic\.mobile\.html'/);
+    for (const page of ['index.html', 'Nagic.mobile.html', 'sw.js']) {
+      assert.match(read(page), /audio-queue-engine\.js/);
+      assert.match(read(page), /legacy-online-music-helpers\.js/);
+      assert.doesNotMatch(read(page), /(?:audio-queue-engine|legacy-online-music-helpers)\.cjs/);
+    }
+  } finally {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  }
+});
+
 test('staged web worker atomically installs a complete bounded same-origin shell', async () => {
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'nexplay-web-worker-'));
   const outDir = path.join(tempRoot, 'site');
