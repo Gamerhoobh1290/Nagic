@@ -1794,6 +1794,7 @@ function renderSettingsTab() {
     `;
     container.innerHTML = `
         <div id="settings-page" class="w-full max-w-5xl mx-auto flex flex-col gap-6">
+            <nagic-account></nagic-account>
             <div class="holo-panel rounded-2xl p-5 md:p-6">
                 <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                     <div>

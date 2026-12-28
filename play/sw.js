@@ -1,6 +1,6 @@
 const CACHE_NAMESPACE = 'nexplay-web-';
 const LEGACY_CACHE_NAMESPACES = Object.freeze(['nexplay-shell-']);
-const CACHE_VERSION = 'b4eb4648ecab822b';
+const CACHE_VERSION = '3f18466ba2fe7f9d';
 const CACHE_NAME = `${CACHE_NAMESPACE}shell-${CACHE_VERSION}`;
 const NAVIGATION_TIMEOUT_MS = 4500;
 const CRITICAL_ASSETS = Object.freeze([
@@ -19,11 +19,14 @@ const CRITICAL_ASSETS = Object.freeze([
   "./index.html",
   "./js/app.js",
   "./js/bootstrap.js",
+  "./js/core/account-sync.js",
   "./js/core/audio-context.js",
   "./js/core/audio.js",
   "./js/core/error-boundary.js",
+  "./js/core/firebase-config.js",
   "./js/core/state.js",
   "./js/core/storage.js",
+  "./js/features/account-sync.js",
   "./js/features/modals.js",
   "./js/features/player.js",
   "./js/features/playlists.js",
@@ -71,6 +74,7 @@ const CRITICAL_ASSETS = Object.freeze([
   "./nexplay-next/core/store.js",
   "./nexplay-next/core/types.js",
   "./nexplay-next/electron-preload.cjs",
+  "./nexplay-next/google-signin.js",
   "./nexplay-next/legacy-online-music-helpers.js",
   "./nexplay-next/loader.js",
   "./nexplay-next/protocol-manifest.js",
@@ -95,6 +99,7 @@ const CRITICAL_ASSETS = Object.freeze([
   "./NexPlay.html",
   "./NexPlay.mobile.html",
   "./vendor/chart/chart.umd.min.js",
+  "./vendor/firebase/sdk.js",
   "./vendor/fonts/outfit/300.css",
   "./vendor/fonts/outfit/500.css",
   "./vendor/fonts/outfit/700.css",

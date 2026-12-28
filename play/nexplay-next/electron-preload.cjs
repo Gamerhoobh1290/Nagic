@@ -23,6 +23,7 @@ const REMOTE_JSON_FETCH_CHANNEL = 'nexplay:fetch-approved-remote-json';
 
 contextBridge.exposeInMainWorld('NexPlayDesktop', {
   isDesktopApp: true,
+  signInWithGoogle: () => ipcRenderer.invoke('nagic:google-login'),
   /** @type {(...args: any[]) => any} */
   downloadOnlineTrack(payload = {}) {
     return ipcRenderer.invoke(ONLINE_TRACK_DOWNLOAD_CHANNEL, payload);
